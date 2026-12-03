@@ -6,11 +6,13 @@ three shades of orange (light = low, medium = medium, dark = high), and anything
 unpainted means "not a crevasse". The masks you produce here are the training data for the
 image-recognition model.
 
-Everything is preconfigured. You should not have to click through any setup screens.
+The project is preconfigured by the setup command. Follow the steps below to label your assigned tiles and save your annotations.
+
+**Quick workflow:** Start Label Studio → sign in → filter assigned tiles → label and submit → export JSON to Box.
 
 ---
 
-## 1. Put the images where Label Studio can find them
+## 1. Prepare the data and environment
 
 The images are NISAR L2 GCOV radar frames, as HDF5 (`.h5`) files. By default, every `.h5`
 file in your `DATA_DIR` is used, including ones in subdirectories:
@@ -25,21 +27,9 @@ $DATA_DIR/
 use only the frames in one subdirectory, set `LABELSTUDIO_IMAGE_SUBDIR` in `.env` (for example,
 `LABELSTUDIO_IMAGE_SUBDIR=nisar_data`).
 
-### How a frame becomes something you can label
+Make sure `DATA_DIR` points to the shared `2026-glaciers` folder if you want terminal exports to land directly in its `labels/` subfolder. If using Box Drive, make the required HDF5 files available offline.
 
-A frame is about 30000 × 30000 pixels, far too big for a browser. A small tile server
-(`tileserver/`, run as its own container) cuts it into 4096 × 4096 **tiles** (41 km on a
-side), and each tile is one labeling task. The tiles are rendered to PNG as your browser asks
-for them, so there is no second copy of the data on disk. Tiles that are almost all empty
-(outside the radar swath) are skipped.
-
-What you see is the `HHHH` backscatter from `/science/LSAR/GCOV/grids/frequencyA`, in
-decibels (`10·log10`), stretched so that the frame's 1st to 99th percentile runs from dark to
-bright. The stretch is per frame, not per tile, so the same surface looks the same in every
-tile of a frame. Pixels with no data — outside the swath, or flagged in
-`inputDataExceptionMask` — are pure black.
-
-## 2. Start it
+## 2. Start Label Studio
 
 You need Docker running, `make`, and `python3` on your machine. From the repository root:
 
@@ -57,31 +47,19 @@ find its display range and which tiles have data. Expect roughly 10 seconds for 
 on a fast machine, and a few minutes for a 4 GB frame on a laptop. The result is remembered,
 so later runs are quick.
 
-Then open **<http://localhost:8080>** and log in:
+## 3. Sign in and find your assigned tiles
 
-| | |
-|---|---|
-| Username | `labeler@example.com` |
-| Password | `glaciers2026` |
+1. Open **<http://localhost:8080>** if the browser does not open automatically.
+2. Sign in with your own email address, or register if this is your first time using Label Studio.
+3. Open the **Glacier crevasse segmentation** project.
+4. In the task list, open **Filters** and filter the assignment field for your name. Check [ASSIGNMENTS.md](ASSIGNMENTS.md) for the assignment details.
+5. Confirm that the displayed tiles are assigned to you, then open the first unfinished tile.
 
-These are public defaults, which is fine because the server only accepts connections from your
-own machine (`127.0.0.1` in `docker-compose.yaml`). Override them with
-`LABELSTUDIO_USERNAME` and `LABELSTUDIO_PASSWORD` in `.env` if you like.
+Only label your assigned tiles. The heading above each tile identifies its source frame and location. If your assigned tasks are missing, check the assignment configuration before labeling other tiles.
 
-Open the **Glacier crevasse segmentation** project and click the first tile, or use **Label
-All Tasks** to work through them back to back. The heading above each tile says which frame it
-comes from and where in the frame it is.
+The local setup also has a default account (`labeler@example.com`, password `glaciers2026`). These are public local-only defaults; use your own account for labeling so your work can be distinguished from other labelers. The setup credentials can be overridden using `LABELSTUDIO_USERNAME` and `LABELSTUDIO_PASSWORD` in `.env`.
 
-When you're done, stop both servers with:
-
-```bash
-make labelstudio-stop
-```
-
-This removes the two containers but keeps your annotations, which live in a Docker volume;
-`make labelstudio` brings everything back as you left it.
-
-## 3. Label a tile
+## 4. Label crevasses
 
 **Select a confidence label first** — click one of the orange chips above the image, or press
 `1` (low), `2` (medium), or `3` (high). Until a label is selected the brush silently does
@@ -93,7 +71,7 @@ nothing, which looks exactly like a broken tool.
 | `medium` | `2` | medium orange |
 | `high` | `3` | dark orange |
 
-Then, in this order:
+For each assigned tile:
 
 1. **Raise the contrast** with the slider above the image. Do this before anything else. Faint
    crevasses are close to invisible at native contrast, and no amount of careful drawing fixes
@@ -106,7 +84,7 @@ Then, in this order:
    drag joins the same `low` region. Then **press `U`, then `2`**, and paint all the `medium`
    ones; then **`U`, then `3`** for `high`. You never need to Submit to change colors.
 5. **Submit** (`Ctrl`/`⌘` + `Enter`). Label Studio moves to the next tile. Submit tiles with
-   no crevasses too, with nothing painted: "no crevasses here" is a label.
+   no crevasses too, with nothing painted: "no crevasses here" is a label. Confirm the next tile is assigned to you before continuing.
 
 Painting by color keeps a tile to about three regions, which matters: Submit takes time per
 region (roughly half a second per region on a 4096 tile on a fast computer, more on a
@@ -159,7 +137,7 @@ Behaviors worth knowing:
 Trace **along** the crevasses. The goal is lines on the features, not filled polygons around a
 whole crevasse field.
 
-Do not label the black no-data areas, or open water.
+Do not label the black no-data areas, or open water. Refer to the overall glacier map when uncertain about a feature; surrounding patterns can help with identification.
 
 If you think something might be a crevasse but can't tell even at high contrast, paint it
 `low` rather than leaving it out.
@@ -178,20 +156,64 @@ crevasse. Use the same standard as everyone else on the team, so the ratings are
 A `low` label is useful information, not an admission of failure — it tells us which pixels to
 weight less or revisit. Paint what you see and mark it `low`.
 
-## 4. Export your labels
+## 5. Export and save annotations to Box
+
+### Export through the website (recommended)
+
+1. Return to the project task list and check that all your assigned tiles have been submitted, including tiles with no crevasses.
+2. Click **Export** and choose **JSON** (the full JSON format, not JSON-MIN or an image-only format).
+3. Download the file. If the export dialog offers a task selection option, select your assigned tasks. Otherwise, check the downloaded export for your submitted annotations; a task-list filter may not restrict the export.
+4. Rename the file using your name and the export date, for example `labels_firstname_lastname_YYYY-MM-DD.json`. Add a time or version suffix if exporting more than once on the same day.
+5. Save the JSON file in the shared Box folder:
+
+   ```text
+   Box/
+   └── 2026-glaciers/
+       └── labels/
+           └── labels_firstname_lastname_YYYY-MM-DD.json
+   ```
+
+6. Confirm the file has synced to Box and is visible in the shared folder.
+
+Keep the original JSON contents intact, including tile metadata, annotation information and confidence labels. Do not overwrite another labeler's export. Export regularly, even before you finish all assigned tiles, to back up your progress.
+
+### Alternative: export from the terminal
+
+From the repository root:
 
 ```bash
 make labelstudio-export
 ```
 
-This writes a timestamped file to `$DATA_DIR/labels/`, named with your username so team
-members never overwrite each other.
+This writes a timestamped file to `$DATA_DIR/labels/`, named with the configured username. If `DATA_DIR` is not the shared Box folder, copy the export to `Box/2026-glaciers/labels/`. Check that the export includes your submitted annotations, especially if you signed in with a different account from the configured username.
 
-**Export often.** Your annotations live inside a Docker volume, not in this repository.
-Stopping with `make labelstudio-stop` is safe, but `docker compose down -v` deletes the volume
-and every unexported label with it.
+## 6. Stop Label Studio
 
-Only tiles you have submitted appear in the export.
+After exporting and confirming your backup, run:
+
+```bash
+make labelstudio-stop
+```
+
+This removes the two containers but keeps your annotations in a Docker volume. Running `make labelstudio` again restores your local work.
+
+**Do not run `docker compose down -v` unless you intend to reset Label Studio.** It deletes the volume and all locally stored annotations. Export first.
+
+## 7. Advanced configuration and technical reference
+
+### How a frame becomes something you can label
+
+A frame is about 30000 × 30000 pixels, far too big for a browser. A small tile server
+(`tileserver/`, run as its own container) cuts it into 4096 × 4096 **tiles** (41 km on a
+side), and each tile is one labeling task. The tiles are rendered to PNG as your browser asks
+for them, so there is no second copy of the data on disk. Tiles that are almost all empty
+(outside the radar swath) are skipped.
+
+What you see is the `HHHH` backscatter from `/science/LSAR/GCOV/grids/frequencyA`, in
+decibels (`10·log10`), stretched so that the frame's 1st to 99th percentile runs from dark to
+bright. The stretch is per frame, not per tile, so the same surface looks the same in every
+tile of a frame. Pixels with no data — outside the swath, or flagged in
+`inputDataExceptionMask` — are pure black.
 
 ### What the export looks like
 
@@ -237,6 +259,8 @@ for region in regions:
     mask = np.maximum(mask, np.where(alpha > 0, level, 0).astype(np.uint8))
 ```
 
+The example above assumes a submitted tile with at least one brush region. For an empty submitted annotation, use the actual tile dimensions (including smaller edge tiles) to create an all-zero mask instead.
+
 Each region arrives as a separate `brushlabels` entry, and there may be more than one region
 per color. Where regions of different confidence overlap, `np.maximum` keeps the higher one.
 
@@ -263,7 +287,7 @@ which helps on slow laptops. Tiles that nobody has started are replaced by tiles
 size. Tiles with labels or drafts are kept as they are, and so are their exports: every task
 records its own `tile_size`, `x0`, and `y0`.
 
-## 5. Changing the label classes
+### Changing the label classes
 
 Edit `label_config.xml` (the `<Label>` list) and run `make labelstudio` again to push the
 change.
@@ -299,7 +323,7 @@ TILESERVER_BBOX_CRS=EPSG:3031                   # default
 ---
 
 
-## Troubleshooting
+## 8. Troubleshooting
 
 **The brush doesn't draw anything.** No label is selected. Press `1`, `2`, or `3`.
 
@@ -307,7 +331,7 @@ TILESERVER_BBOX_CRS=EPSG:3031                   # default
 relabels it. Undo with `Ctrl`/`⌘` + `Z`, press `U`, then pick the label.
 
 **Submit takes a long time.** The tile has many regions; Submit costs time per region. Paint
-one color at a time (§3) so that a tile has about three regions, or use a smaller
+one color at a time (Section 4) so that a tile has about three regions, or use a smaller
 `TILESERVER_TILE_SIZE`.
 
 **The eraser doesn't erase.** No region is selected. Click the region first, then erase.
@@ -329,7 +353,7 @@ with `docker compose ps` and `docker compose logs tileserver`, and start it with
 `{"status": "ok"}`.
 
 **`make labelstudio` sits at "Indexing HDF5 frames" for a long time.** It is reading each new
-frame once (see §2). `docker compose logs -f tileserver` shows which frame it is on.
+frame once (see Section 2). `docker compose logs -f tileserver` shows which frame it is on.
 
 **`make labelstudio` fails on the `DATA_DIR` mount.** Docker Compose does not expand a leading
 `~` in `.env`, even though the Python code in `src/utils/settings.py` does. Use a full absolute
@@ -348,3 +372,5 @@ Label Studio web UI.
 completely — new database, no projects, **no annotations**. Export first. (It also clears the
 tile server's remembered display ranges, which are recomputed on the next run. Your `.h5` files
 are never touched.)
+
+**My assigned tiles are missing.** Check the task filter, the assignment instructions in `ASSIGNMENTS.md`, and the configured `LABELSTUDIO_ASSIGNEE` if applicable. Re-run `make labelstudio` after correcting the setup.

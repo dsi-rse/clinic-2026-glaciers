@@ -46,11 +46,7 @@ def test_full_frame_enhancement(tmp_path: Path, method: str) -> None:
     exception_mask = np.zeros((height, width), dtype=np.uint8)
     exception_mask[511:514, 511:514] = 1
 
-    valid = (
-        np.isfinite(values)
-        & (values > 0)
-        & (exception_mask == 0)
-    )
+    valid = np.isfinite(values) & (values > 0) & (exception_mask == 0)
 
     # Synthetic spatial coordinates in metres.
     x_coords = 2_000_000 + np.arange(width) * X_SPACING

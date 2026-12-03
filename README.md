@@ -2,11 +2,26 @@
 
 ## Project Background
 
-[Please add project background]
+Glacier crevasses are fractures that form when ice is under stress. These fractures can weaken ice shelves and accelerate ice flow into the ocean, contributing to ice loss and sea-level rise. Mapping crevasses is therefore important for understanding glacier dynamics, monitoring ice shelf stability, and improving sea-level projections.
+
+However, manually identifying crevasses in satellite imagery is time-consuming and challenging, particularly in radar images where crevasses may be difficult to distinguish from their surroundings.
+
+This project explores machine learning approaches to automated crevasse detection using high-resolution radar imagery from the NASA-ISRO Synthetic Aperture Radar (NISAR) mission, with an initial focus on the Pine Island and Amery Ice Shelves in Antarctica.
 
 ## Project Goals
 
-[Please add project background]
+The primary goal of this project is to develop a machine learning model that can automatically identify and map crevasses in NISAR radar imagery.
+
+To achieve this goal, we aim to:
+
+- **Image Enhancement:** Explore image enhancement techniques to improve crevasse visibility.
+- **Data Preparation:** Develop a reusable data preparation pipeline for image tiling, geographic filtering, and spatial train-test splitting.
+- **Image Labeling:** Build a labeled dataset through manual annotations and confidence-based consensus labeling.
+- **Model Selection:** Explore and evaluate existing glacier detection and image segmentation models.
+- **Model Optimization:** Optimize model performance through hyperparameter tuning and training dataset expansion.
+- **Model Generalizability:** Assess model performance across different glacier regions and satellite images.
+
+Ultimately, this project aims to provide a scalable approach to glacier crevasse mapping that supports future research on glacier damage and ice shelf stability.
 
 ## Usage
 

@@ -5,7 +5,7 @@
 | [`enhance_contrast.py`](#enhance_contrastpy) | Makes CLAHE and high-pass versions of NISAR tiles | `make enhance-contrast` |
 | [`split_tiles.py`](#split_tilespy) | Splits tiles into train and test with a checkerboard | `make split-tiles` |
 | [`plot_split_steps.py`](#plot_split_stepspy) | Draws the split in four pictures: study area, blocks, sample tiles, tiles after the split | `make plot-split-steps ARGS="--tile-size 1024 --block-km 40.96"` |
-| [`run_pipeline.py`](#run_pipelinepy) | Prepares the tiles for labeling in order: box, split, tiles to label, assignment | `make pipeline` |
+| [`run_pipeline.py`](#run_pipelinepy) | Prepares the tiles for labeling in order: box, split, tiles to label, assignment | `make run-pipeline` |
 | [`plot_ice_movement.py`](#plot_ice_movementpy) | Plots all the dates of one stack to see how the ice moves | `make plot-ice-movement ARGS="--stack-id 077_A_140"` |
 | [`make_mosaic.py`](#make_mosaicpy) | Stitches one month's frames into a GeoTIFF mosaic to check coverage in QGIS | `docker compose run --rm clinic-2026-glaciers python scripts/make_mosaic.py --help` |
 
@@ -475,16 +475,16 @@ fill it in first. The run prints the folder it uses (`Image folder`) and saves i
 
 ```bash
 # All the steps with the defaults (July 2026, 2048 px tiles, 163.84 km blocks, seed 42)
-make pipeline-local
+make run-pipeline-local
 
 # Only see how many tiles a box leaves (steps 1 to 3)
-make pipeline-local ARGS="--region 1700 620 2200 800 --until tiles"
+make run-pipeline-local ARGS="--region 1700 620 2200 800 --until tiles"
 
 # Your own box and block size
-make pipeline-local ARGS="--region 1700 620 2200 800 --block-km 122.88"
+make run-pipeline-local ARGS="--region 1700 620 2200 800 --block-km 122.88"
 ```
 
-`make pipeline` is the same with Docker. When it finishes it prints the lines each person adds to `.env`.
+`make run-pipeline` is the same with Docker. When it finishes it prints the lines each person adds to `.env`.
 
 ### Augmentation
 

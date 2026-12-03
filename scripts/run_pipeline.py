@@ -28,11 +28,12 @@ Examples:
 import argparse
 import csv
 import hashlib
+import importlib.util
 import json
 import os
-import subprocess
 import sys
 from pathlib import Path
+from types import ModuleType
 
 from utils.settings import DATA_DIR
 from utils.tile_split import (
@@ -194,11 +195,9 @@ def check_augmented_frames(args: argparse.Namespace) -> None:
         )
 
 
-def split_command(args: argparse.Namespace, run_dir: Path) -> list[str]:
-    """The command of step 2: split_tiles.py, writing in the run folder."""
+def split_options(args: argparse.Namespace, run_dir: Path) -> list[str]:
+    """The options of step 2: split_tiles.py, writing in the run folder."""
     command = [
-        sys.executable,
-        str(REPO_DIR / "scripts" / "split_tiles.py"),
         "--image-dir",
         str(args.image_dir),
         "--output",
@@ -261,13 +260,11 @@ def count_tiles(split_csv: Path) -> dict[str, int]:
     return counts
 
 
-def assign_command(
+def assign_options(
     args: argparse.Namespace, split_csv: Path, assignments: Path
 ) -> list[str]:
-    """The command of step 4: assign_tiles.py, reading the split CSV."""
+    """The options of step 4: assign_tiles.py, reading the split CSV."""
     command = [
-        sys.executable,
-        str(REPO_DIR / "labelstudio" / "assign_tiles.py"),
         "--split-csv",
         str(split_csv),
         "--tile-size",
@@ -288,12 +285,32 @@ def assign_command(
     return command
 
 
-def run(command: list[str], env: dict[str, str] | None = None) -> None:
-    """Print a command, run it from the repo folder, and stop the pipeline if it fails."""
-    print("$", " ".join(command))
-    result = subprocess.run(command, cwd=REPO_DIR, env=env, check=False)  # noqa: S603
-    if result.returncode != 0:
-        sys.exit(f"Step failed (exit code {result.returncode}). Fix it and run again.")
+def load_script(script: Path) -> ModuleType:
+    """Load a script of the repo as a module, to call its main() in this process.
+
+    Args:
+        script: Path of the .py file (scripts/ and labelstudio/ are not packages).
+
+    Returns:
+        The loaded module.
+    """
+    spec = importlib.util.spec_from_file_location(script.stem, script)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def run(script: Path, options: list[str]) -> None:
+    """Print the equivalent command, then call the main() of the script with the options.
+
+    If the script stops with an error message (sys.exit), the pipeline stops with it.
+
+    Args:
+        script: Path of the script of the step.
+        options: Command line options for the script, as strings.
+    """
+    print("$ python", script.relative_to(REPO_DIR), " ".join(options))
+    load_script(script).main(options)
 
 
 def main() -> None:
@@ -325,7 +342,7 @@ def main() -> None:
     if last >= STEPS.index("split"):
         print("\n=== Step 2/4 SPLIT")
         remove_old_split(run_dir)
-        run(split_command(args, run_dir))
+        run(REPO_DIR / "scripts" / "split_tiles.py", split_options(args, run_dir))
         # Check right away (also with --until split): the splitter can exit 0 and write nothing
         split_csv = find_split_csv(run_dir)
 
@@ -341,7 +358,10 @@ def main() -> None:
 
     if last >= STEPS.index("assign"):
         print("\n=== Step 4/4 ASSIGN")
-        run(assign_command(args, split_csv, assignments))
+        run(
+            REPO_DIR / "labelstudio" / "assign_tiles.py",
+            assign_options(args, split_csv, assignments),
+        )
 
     print(f"\nDone. Files are in {run_dir}")
     if last == STEPS.index("assign"):

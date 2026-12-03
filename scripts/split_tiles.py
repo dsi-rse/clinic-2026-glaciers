@@ -46,8 +46,15 @@ DEFAULT_CACHE_DIR = DATA_DIR / "contrast_enhancement" / "stats_cache"
 DEFAULT_OUTPUT = DATA_DIR / "splits" / "tile_split.csv"
 
 
-def parse_args() -> argparse.Namespace:
-    """Read the command line options."""
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Read the command line options.
+
+    Args:
+        argv: The options to read. None (the default) reads the command line.
+
+    Returns:
+        The options as a namespace.
+    """
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--image-dir", type=Path, default=DEFAULT_IMAGE_DIR)
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
@@ -107,7 +114,7 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Also save a map (PNG) next to each CSV.",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def region_tag(region: tuple[float, float, float, float] | None) -> str:
@@ -201,9 +208,13 @@ def summarize(
     }
 
 
-def main() -> None:
-    """Split the tiles for each tile size and block size, and save the results."""
-    args = parse_args()
+def main(argv: list[str] | None = None) -> None:
+    """Split the tiles for each tile size and block size, and save the results.
+
+    Args:
+        argv: The command line options. None (the default) reads the command line.
+    """
+    args = parse_args(argv)
     # Region (Bounding Box)
     # The bounding box takes kilometres
     # The Antarctic polar stereographic one (EPSG:3031) works in meters.

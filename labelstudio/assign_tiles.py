@@ -403,8 +403,15 @@ def print_summary(
         print(f"  {person}: {len(items)} tasks ({per_tier})")
 
 
-def parse_args() -> argparse.Namespace:
-    """Parse the command line."""
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse the command line.
+
+    Args:
+        argv: The options to read. None (the default) reads the command line.
+
+    Returns:
+        The options as a namespace.
+    """
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -468,12 +475,16 @@ def parse_args() -> argparse.Namespace:
         help="Plain random shuffle instead of spreading tiers across frames",
     )
     ap.add_argument("--out", default="tile_assignments.json")
-    return ap.parse_args()
+    return ap.parse_args(argv)
 
 
-def main() -> None:
-    """Assign tiles and write the assignment file and master CSV."""
-    args = parse_args()
+def main(argv: list[str] | None = None) -> None:
+    """Assign tiles and write the assignment file and master CSV.
+
+    Args:
+        argv: The command line options. None (the default) reads the command line.
+    """
+    args = parse_args(argv)
 
     if len(set(args.people)) != len(args.people):
         sys.exit("Names in --people must be unique.")

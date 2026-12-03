@@ -10,9 +10,7 @@ dependencies = [
   # project packages
   "numpy~=2.2",
   "pandas~=2.2",
-  "click~=8.1",
   "matplotlib~=3.9",
-  "seaborn~=0.13",
   "tqdm~=4.67",
   "python-dotenv~=1.0.0",
   "h5py~=3.12",
@@ -35,10 +33,6 @@ dev = [
   "jupyterlab~=4.0.0",
   "ipykernel~=6.16",
 ]
-
-
-[project.scripts]
-clinic-2026-glaciers = "utils.cli:cli"
 
 
 [tool.setuptools.packages.find]

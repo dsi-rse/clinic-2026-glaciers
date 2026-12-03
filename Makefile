@@ -19,7 +19,7 @@ endif
 
 
 # Build Docker image
-.PHONY: build-only run-interactive run-notebook labelstudio labelstudio-export labelstudio-stop enhance-contrast enhance-contrast-local split-tiles split-tiles-local split-tiles-custom split-tiles-custom-local split-tiles-pine-island split-tiles-pine-island-local plot-split-steps plot-split-steps-local plot-ice-movement plot-ice-movement-local pipeline pipeline-local
+.PHONY: build-only run-interactive run-notebook labelstudio labelstudio-export labelstudio-stop enhance-contrast enhance-contrast-local split-tiles split-tiles-local split-tiles-custom split-tiles-custom-local split-tiles-pine-island split-tiles-pine-island-local plot-split-steps plot-split-steps-local plot-ice-movement plot-ice-movement-local run-pipeline run-pipeline-local
 
 # Build Docker image 
 build-only: 
@@ -113,9 +113,9 @@ plot-ice-movement-local:
 # See scripts/README.md. Label Studio is not part of it: each person loads their own tiles by
 # hand when it finishes (labelstudio/ASSIGNMENTS.md).
 # Set LABELSTUDIO_IMAGE_SUBDIR in .env BEFORE running it; Label Studio must use the same folder.
-#   make pipeline ARGS="--region 1700 620 2200 800 --block-km 122.88"
-pipeline: build-only
+#   make run-pipeline ARGS="--region 1700 620 2200 800 --block-km 122.88"
+run-pipeline: build-only
 	docker compose run --rm $(project_name) python scripts/run_pipeline.py $(ARGS)
 
-pipeline-local:
+run-pipeline-local:
 	uv run python scripts/run_pipeline.py $(ARGS)

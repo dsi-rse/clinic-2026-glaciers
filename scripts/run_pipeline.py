@@ -57,7 +57,11 @@ DEFAULT_IMAGE_DIR = DATA_DIR / os.environ.get("LABELSTUDIO_IMAGE_SUBDIR", "")
 
 
 def parse_args() -> argparse.Namespace:
-    """Read the command line options."""
+    """Read the command line options.
+
+    Returns:
+        The options as a namespace.
+    """
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument(
         "--until",
@@ -112,7 +116,14 @@ def parse_args() -> argparse.Namespace:
 
 
 def check_region(region: tuple[float, float, float, float]) -> None:
-    """Stop with a message if the box is not X_MIN < X_MAX and Y_MIN < Y_MAX."""
+    """Stop with a message if the box is not X_MIN < X_MAX and Y_MIN < Y_MAX.
+
+    Args:
+        region: Bounding box in km: (x_min, y_min, x_max, y_max).
+
+    Raises:
+        SystemExit: If the box is not X_MIN < X_MAX and Y_MIN < Y_MAX.
+    """
     x_min, y_min, x_max, y_max = region
     if not (x_min < x_max and y_min < y_max):
         sys.exit("--region needs X_MIN < X_MAX and Y_MIN < Y_MAX")
@@ -123,6 +134,12 @@ def get_settings(args: argparse.Namespace) -> dict:
 
     The frames folder is not in it: Docker and uv write the same folder, and they see the
     frames at different paths.
+
+    Args:
+        args: The command line options.
+
+    Returns:
+        The settings, as a dict (the same ones saved in pipeline_settings.json).
     """
     settings = {
         "date_prefix": args.date_prefix,
@@ -147,6 +164,12 @@ def get_run_name(args: argparse.Namespace) -> str:
 
     The same settings give the same name, and other settings give another one, so two
     different runs never share a folder. The settings are in pipeline_settings.json.
+
+    Args:
+        args: The command line options.
+
+    Returns:
+        The name of the run folder.
     """
     if args.name:
         return args.name
@@ -155,7 +178,15 @@ def get_run_name(args: argparse.Namespace) -> str:
 
 
 def save_settings(run_dir: Path, args: argparse.Namespace) -> None:
-    """Save the settings in the run folder, or stop if it holds a run with other settings."""
+    """Save the settings in the run folder, or stop if it holds a run with other settings.
+
+    Args:
+        run_dir: Folder of the run.
+        args: The command line options.
+
+    Raises:
+        SystemExit: If the folder already holds a run with other settings.
+    """
     path = run_dir / "pipeline_settings.json"
     settings = get_settings(args)
     if path.exists():
@@ -172,7 +203,14 @@ def save_settings(run_dir: Path, args: argparse.Namespace) -> None:
 
 
 def check_augmented_frames(args: argparse.Namespace) -> None:
-    """Stop if a frame of the chosen dates has no augmented copy (<name>_<method>.h5)."""
+    """Stop if a frame of the chosen dates has no augmented copy (<name>_<method>.h5).
+
+    Args:
+        args: The command line options.
+
+    Raises:
+        SystemExit: If the frames cannot be read or an augmented copy is missing.
+    """
     if args.augmentation == "none":
         return
     try:
@@ -196,7 +234,15 @@ def check_augmented_frames(args: argparse.Namespace) -> None:
 
 
 def split_options(args: argparse.Namespace, run_dir: Path) -> list[str]:
-    """The options of step 2: split_tiles.py, writing in the run folder."""
+    """The options of step 2: split_tiles.py, writing in the run folder.
+
+    Args:
+        args: The command line options.
+        run_dir: Folder of the run.
+
+    Returns:
+        The options, as a list of strings.
+    """
     command = [
         "--image-dir",
         str(args.image_dir),
@@ -220,7 +266,14 @@ def split_options(args: argparse.Namespace, run_dir: Path) -> list[str]:
 
 
 def list_split_files(run_dir: Path) -> list[Path]:
-    """The files of a split in the run folder: the split CSV, its summary and its plots."""
+    """The files of a split in the run folder: the split CSV, its summary and its plots.
+
+    Args:
+        run_dir: Folder of the run.
+
+    Returns:
+        The paths of the files, sorted.
+    """
     return sorted(run_dir.glob("tile_split*_blocks_*km*"))
 
 
@@ -229,13 +282,26 @@ def remove_old_split(run_dir: Path) -> None:
 
     split_tiles.py can finish without error and write nothing (it skips the block sizes it
     cannot split). Without this, step 3 would read the old CSV and report success.
+
+    Args:
+        run_dir: Folder of the run.
     """
     for path in list_split_files(run_dir):
         path.unlink()
 
 
 def find_split_csv(run_dir: Path) -> Path:
-    """The split CSV that step 2 wrote in the run folder (not the summary)."""
+    """The split CSV that step 2 wrote in the run folder (not the summary).
+
+    Args:
+        run_dir: Folder of the run.
+
+    Returns:
+        The path of the split CSV.
+
+    Raises:
+        SystemExit: If the folder does not hold exactly one split CSV.
+    """
     found = [
         path
         for path in run_dir.glob("tile_split*_blocks_*km*.csv")
@@ -252,7 +318,14 @@ def find_split_csv(run_dir: Path) -> Path:
 
 
 def count_tiles(split_csv: Path) -> dict[str, int]:
-    """Count the tiles of a split CSV: train, test and gap (dropped)."""
+    """Count the tiles of a split CSV: train, test and gap (dropped).
+
+    Args:
+        split_csv: Path of the split CSV.
+
+    Returns:
+        The number of tiles of each kind: {"train": ..., "test": ..., "gap": ...}.
+    """
     counts = {"train": 0, "test": 0, "gap": 0}
     with split_csv.open(newline="") as handle:
         for row in csv.DictReader(handle):
@@ -263,7 +336,16 @@ def count_tiles(split_csv: Path) -> dict[str, int]:
 def assign_options(
     args: argparse.Namespace, split_csv: Path, assignments: Path
 ) -> list[str]:
-    """The options of step 4: assign_tiles.py, reading the split CSV."""
+    """The options of step 4: assign_tiles.py, reading the split CSV.
+
+    Args:
+        args: The command line options.
+        split_csv: Path of the split CSV.
+        assignments: Path of the assignment file to write.
+
+    Returns:
+        The options, as a list of strings.
+    """
     command = [
         "--split-csv",
         str(split_csv),

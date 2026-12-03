@@ -10,6 +10,12 @@ def resolve_path(path: Path) -> Path:
     """Resolve a path to an absolute path.
 
     If the path is not absolute, it is assumed to be relative to the project root.
+
+    Args:
+        path: A path, absolute or relative to the project root.
+
+    Returns:
+        The absolute path.
     """
     path = path.expanduser()
     if not path.is_absolute():

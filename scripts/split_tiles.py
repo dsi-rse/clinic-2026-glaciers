@@ -122,6 +122,12 @@ def region_tag(region: tuple[float, float, float, float] | None) -> str:
 
     The code comes from the coordinates, so another box gives another name. The exact
     coordinates are in the settings file (.json) next to the CSV.
+
+    Args:
+        region: Bounding box in km: (x_min, y_min, x_max, y_max), or None.
+
+    Returns:
+        The name part.
     """
     if region is None:
         return ""
@@ -130,7 +136,16 @@ def region_tag(region: tuple[float, float, float, float] | None) -> str:
 
 
 def gap_swap_tag(gap_km: float, swap: bool, date_prefix: str = "") -> str:
-    """Name part for the gap, the swap and the dates, for example "_gap_5km_swap_date_202607"."""
+    """Name part for the gap, the swap and the dates, for example "_gap_5km_swap_date_202607".
+
+    Args:
+        gap_km: Gap between train and test, in km.
+        swap: True if train and test are swapped.
+        date_prefix: Start of the frame dates, for example "202607" (empty for all).
+
+    Returns:
+        The name part.
+    """
     date = f"_date_{date_prefix}" if date_prefix else ""
     return f"_gap_{gap_km:g}km" + ("_swap" if swap else "") + date
 
@@ -147,6 +162,15 @@ def save_split(
     """Print a summary, save the CSV, the settings (.json) and, if asked, the map.
 
     The CSV, the settings and the map share one name, which holds the settings of the run.
+
+    Args:
+        table: The tiles, with their split column.
+        csv_path: Where to save the CSV.
+        tile_m: Tile width in metres.
+        block_km: Block size in km.
+        plot: True to also save the map.
+        region: Bounding box in km: (x_min, y_min, x_max, y_max), or None.
+        settings: Settings to save in the .json file.
     """
     counts = table["split"].value_counts()
     print(
@@ -189,7 +213,20 @@ def summarize(
     swap: bool,
     found: int,
 ) -> dict:
-    """One row of the summary: how many tiles were found, kept for train and test, dropped."""
+    """One row of the summary: how many tiles were found, kept for train and test, dropped.
+
+    Args:
+        table: The tiles, with their split column.
+        tile_size: Tile size in pixels.
+        tile_m: Tile width in metres.
+        block_km: Block size in km.
+        gap_km: Gap between train and test, in km.
+        swap: True if train and test are swapped.
+        found: Number of tiles found, before the bounding box.
+
+    Returns:
+        The row of the summary.
+    """
     counts = table["split"].value_counts()
     in_region = len(table)
     return {

@@ -76,7 +76,7 @@ def tile_key(tile: Tile) -> str:
 
 
 def labelstudio_title(tile: Tile) -> str:
-    """Return the task title Label Studio shows for a tile (same text as setup_labelstudio.py).
+    """Return the task title Label Studio shows for a tile (same text as setup.sh).
 
     Paste it in the Data Manager filter (Title contains ...) to find the tile.
 
@@ -391,7 +391,7 @@ def build_spec(
     tile_size: int,
     args: argparse.Namespace,
 ) -> dict[str, Any]:
-    """Build the JSON document that setup_labelstudio.py reads.
+    """Build the JSON document that setup.sh reads.
 
     Args:
         out: The assignment.

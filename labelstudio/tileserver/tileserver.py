@@ -69,7 +69,14 @@ _stats_memo: dict[str, dict] = {}
 
 
 def read_epsg(grid: h5py.Group) -> int:
-    """EPSG code of a grid's projection."""
+    """EPSG code of a grid's projection.
+
+    Args:
+        grid: The HDF5 group of the grid.
+
+    Returns:
+        The EPSG code.
+    """
     proj = grid["projection"]
     for key in ("epsg_code", "epsg"):
         if key in proj.attrs:
@@ -78,7 +85,14 @@ def read_epsg(grid: h5py.Group) -> int:
 
 
 def read_georef(grid: h5py.Group) -> dict:
-    """Grid origin, pixel spacing and EPSG code, or {} if the file has no coordinates."""
+    """Grid origin, pixel spacing and EPSG code.
+
+    Args:
+        grid: The HDF5 group of the grid.
+
+    Returns:
+        x_first, y_first, dx, dy and epsg, or an empty dict if the file has no coordinates.
+    """
     if not all(name in grid for name in ("xCoordinates", "yCoordinates", "projection")):
         return {}
     xs = np.asarray(grid["xCoordinates"][:2], dtype=np.float64)
@@ -93,7 +107,15 @@ def read_georef(grid: h5py.Group) -> dict:
 
 
 def valid_mask(values: np.ndarray, exception: np.ndarray | None) -> np.ndarray:
-    """Pixels that count as data: finite, positive (so log10 works), and not flagged."""
+    """Pixels that count as data: finite, positive (so log10 works), and not flagged.
+
+    Args:
+        values: The pixel values.
+        exception: The exception mask (0 means fine), or None.
+
+    Returns:
+        True for each pixel that counts as data.
+    """
     with np.errstate(invalid="ignore"):
         valid = np.isfinite(values) & (values > 0)
     if exception is not None:
@@ -104,19 +126,45 @@ def valid_mask(values: np.ndarray, exception: np.ndarray | None) -> np.ndarray:
 def _read(
     grid: h5py.Group, rows: slice, cols: slice
 ) -> tuple[np.ndarray, np.ndarray | None]:
+    """Read a window of the data layer and of the exception mask.
+
+    Args:
+        grid: The HDF5 group of the grid.
+        rows: Rows to read.
+        cols: Columns to read.
+
+    Returns:
+        The values, and the exception mask (None if the frame has no mask).
+    """
     values = grid[LAYER][rows, cols]
     exception = grid[EXCEPTION_MASK][rows, cols] if EXCEPTION_MASK in grid else None
     return values, exception
 
 
 def _percentile_from_histogram(counts: np.ndarray, percentile: float) -> float:
+    """Find a percentile (in dB) from the histogram of the pixel values.
+
+    Args:
+        counts: Number of pixels in each histogram bin.
+        percentile: The percentile to find, from 0 to 100.
+
+    Returns:
+        The value in dB at the middle of the bin where the percentile falls.
+    """
     cumulative = np.cumsum(counts)
     index = int(np.searchsorted(cumulative, cumulative[-1] * percentile / 100.0))
     return DB_MIN + (index + 0.5) * DB_BIN
 
 
 def compute_stats(path: Path) -> dict:
-    """One streaming pass over a frame: display range and valid-pixel count for every block."""
+    """One streaming pass over a frame: display range and valid-pixel count for every block.
+
+    Args:
+        path: Path of the frame.
+
+    Returns:
+        The stats: height, width, block, low_db, high_db, block_valid (valid pixels of each block) and the georeference.
+    """
     block = BLOCK
     with h5py.File(path, "r") as handle:
         grid = handle[GRID]
@@ -155,7 +203,14 @@ def compute_stats(path: Path) -> dict:
 
 
 def get_stats(path: Path) -> dict:
-    """Stats for a frame, from memory, then the cache directory, then a fresh pass."""
+    """Stats for a frame, from memory, then the cache directory, then a fresh pass.
+
+    Args:
+        path: Path of the frame.
+
+    Returns:
+        The stats of the frame (the output of compute_stats plus a cache key).
+    """
     path = path.resolve()  # the same frame must get the same key however it was named
     info = path.stat()
     key = f"{path}|{info.st_size}|{info.st_mtime_ns}|{BLOCK}|{GRID}/{LAYER}|{STATS_VERSION}"
@@ -184,7 +239,15 @@ def get_stats(path: Path) -> dict:
 
 
 def check_tile_size(stats: dict, size: int) -> None:
-    """Tiles must be whole blocks, so their valid-pixel counts can be summed from blocks."""
+    """Tiles must be whole blocks, so their valid-pixel counts can be summed from blocks.
+
+    Args:
+        stats: The stats of the frame, from get_stats.
+        size: Tile size in pixels.
+
+    Raises:
+        ValueError: If the size is not a multiple of the block size, or is above the maximum.
+    """
     block = stats["block"]
     if size % block or not block <= size <= MAX_TILE_SIZE:
         raise ValueError(
@@ -195,13 +258,33 @@ def check_tile_size(stats: dict, size: int) -> None:
 def tile_bounds(
     stats: dict, size: int, row: int, col: int
 ) -> tuple[int, int, int, int]:
-    """(x0, y0, width, height) of a tile. Tiles on the right and bottom edges are smaller."""
+    """Position and size of a tile. Tiles on the right and bottom edges are smaller.
+
+    Args:
+        stats: The stats of the frame, from get_stats.
+        size: Tile size in pixels.
+        row: Tile row.
+        col: Tile column.
+
+    Returns:
+        The position and size of the tile in pixels: (x0, y0, width, height).
+    """
     x0, y0 = col * size, row * size
     return x0, y0, min(size, stats["width"] - x0), min(size, stats["height"] - y0)
 
 
 def box_window(stats: dict) -> tuple[float, float, float, float] | None:
-    """The BBOX as (col0, row0, col1, row1) in this frame's pixels, or None if no BBOX."""
+    """The BBOX in this frame's pixels, or None if no BBOX.
+
+    Args:
+        stats: The stats of the frame, from get_stats.
+
+    Returns:
+        The window (col0, row0, col1, row1), or None if BBOX is not set.
+
+    Raises:
+        KeyError: If BBOX is set but the frame has no coordinates.
+    """
     if not BBOX:
         return None
     if "x_first" not in stats:
@@ -221,7 +304,20 @@ def box_window(stats: dict) -> tuple[float, float, float, float] | None:
 def list_tiles(
     stats: dict, size: int | None = None, min_valid_fraction: float | None = None
 ) -> list[dict]:
-    """Tiles with enough data to be worth labeling, and inside BBOX if one is set."""
+    """Tiles with enough data to be worth labeling, and inside BBOX if one is set.
+
+    Args:
+        stats: The stats of the frame, from get_stats.
+        size: Tile size in pixels. The default is TILE_SIZE.
+        min_valid_fraction: Least fraction of valid pixels a tile needs. The default is MIN_VALID_FRACTION.
+
+    Returns:
+        One dict for each tile, with tile_size, row, col, x0, y0, width and height.
+
+    Raises:
+        ValueError: If the tile size is not valid.
+        KeyError: If BBOX is set but the frame has no coordinates.
+    """
     size = size or TILE_SIZE
     if min_valid_fraction is None:
         min_valid_fraction = MIN_VALID_FRACTION
@@ -265,7 +361,22 @@ def list_tiles(
 
 
 def render_tile(path: Path, stats: dict, size: int, row: int, col: int) -> np.ndarray:
-    """A tile as uint8 gray levels: 0 for nodata, 1..255 for the low_db..high_db range."""
+    """A tile as uint8 gray levels: 0 for nodata, 1..255 for the low_db..high_db range.
+
+    Args:
+        path: Path of the frame.
+        stats: The stats of the frame, from get_stats.
+        size: Tile size in pixels.
+        row: Tile row.
+        col: Tile column.
+
+    Returns:
+        The tile, as an image of uint8 gray levels.
+
+    Raises:
+        IndexError: If the tile is outside the frame.
+        ValueError: If the tile size is not valid.
+    """
     check_tile_size(stats, size)
     x0, y0, width, height = tile_bounds(stats, size, row, col)
     if width <= 0 or height <= 0 or row < 0 or col < 0:
@@ -283,14 +394,32 @@ def render_tile(path: Path, stats: dict, size: int, row: int, col: int) -> np.nd
 
 
 def encode_png(gray: np.ndarray) -> bytes:
-    """8-bit grayscale PNG. Fast compression: tiles are made per request, never stored."""
+    """8-bit grayscale PNG. Fast compression: tiles are made per request, never stored.
+
+    Args:
+        gray: The image, as uint8 gray levels.
+
+    Returns:
+        The PNG file, as bytes.
+    """
     buffer = io.BytesIO()
     Image.fromarray(gray).save(buffer, format="PNG", compress_level=1)
     return buffer.getvalue()
 
 
 def resolve(relative: str, root: Path | None = None) -> Path:
-    """The file under root that a URL names, refusing anything that escapes root."""
+    """The file under root that a URL names, refusing anything that escapes root.
+
+    Args:
+        relative: Path of the frame below root, as written in the URL.
+        root: Folder with the frames. The default is IMAGE_DIR.
+
+    Returns:
+        The path of the file.
+
+    Raises:
+        FileNotFoundError: If the file does not exist, is not an HDF5 file, or is outside root.
+    """
     root = root or IMAGE_DIR
     path = (root / relative).resolve()
     if not path.is_relative_to(root.resolve()) or path.suffix.lower() not in (
@@ -304,7 +433,14 @@ def resolve(relative: str, root: Path | None = None) -> Path:
 
 
 def build_index(root: Path | None = None) -> list[dict]:
-    """Every labelable tile of every frame under root."""
+    """Every labelable tile of every frame under root.
+
+    Args:
+        root: Folder with the frames. The default is IMAGE_DIR.
+
+    Returns:
+        One dict for each tile: the frame path and the fields of list_tiles.
+    """
     root = root or IMAGE_DIR
     index = []
     for path in sorted(
@@ -333,6 +469,14 @@ class Handler(BaseHTTPRequestHandler):
     def _send(
         self, status: int, body: bytes, content_type: str, cache: bool = False
     ) -> None:
+        """Send a whole response.
+
+        Args:
+            status: HTTP status code.
+            body: The content to send.
+            content_type: The Content-Type header.
+            cache: True to let the browser keep the response for a day.
+        """
         self.send_response(status)
         self.send_header("Content-Type", content_type)
         self.send_header("Content-Length", str(len(body)))
@@ -344,6 +488,12 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _send_json(self, status: int, payload: object) -> None:
+        """Send a response with JSON content.
+
+        Args:
+            status: HTTP status code.
+            payload: Anything that json.dumps can write.
+        """
         self._send(status, json.dumps(payload).encode(), "application/json")
 
     def do_GET(self) -> None:  # noqa: N802 -- name required by BaseHTTPRequestHandler

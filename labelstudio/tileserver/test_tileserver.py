@@ -22,7 +22,15 @@ Y_FIRST = HEIGHT * PIXEL - PIXEL / 2
 
 @pytest.fixture
 def frame(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
-    """A 300 x 250 frame with NaNs, a zero, flagged pixels, and an almost-empty corner tile."""
+    """A 300 x 250 frame with NaNs, a zero, flagged pixels, and an almost-empty corner tile.
+
+    Args:
+        tmp_path: pytest's temporary folder.
+        monkeypatch: pytest's monkeypatch fixture.
+
+    Returns:
+        Path of the frame.
+    """
     rng = np.random.default_rng(12345)
     values = rng.lognormal(mean=-3.0, sigma=1.5, size=(HEIGHT, WIDTH)).astype(
         np.float32
@@ -56,7 +64,14 @@ def frame(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
 
 
 def expected_valid(path: Path) -> tuple[np.ndarray, np.ndarray]:
-    """Values and validity, computed directly from the whole frame in memory."""
+    """Values and validity, computed directly from the whole frame in memory.
+
+    Args:
+        path: Path of the frame.
+
+    Returns:
+        The values, and a mask of the pixels that are valid.
+    """
     with h5py.File(path, "r") as handle:
         grid = handle[tileserver.GRID]
         values = grid[tileserver.LAYER][:]
@@ -190,7 +205,12 @@ def test_tile_url() -> None:
 
 
 def add_coordinates(path: Path, epsg: int = EPSG) -> None:
-    """Give the frame a pixel grid with its top-left corner at (0, HEIGHT * PIXEL)."""
+    """Give the frame a pixel grid with its top-left corner at (0, HEIGHT * PIXEL).
+
+    Args:
+        path: Path of the frame.
+        epsg: EPSG code to write in the frame.
+    """
     with h5py.File(path, "a") as handle:
         grid = handle[tileserver.GRID]
         grid.create_dataset("xCoordinates", data=X_FIRST + PIXEL * np.arange(WIDTH))
@@ -202,7 +222,17 @@ def add_coordinates(path: Path, epsg: int = EPSG) -> None:
 def offered(
     stats: dict, monkeypatch: pytest.MonkeyPatch, box: str, crs: str = "EPSG:3031"
 ) -> set[tuple[int, int]]:
-    """The (row, col) of every tile list_tiles offers with BBOX set to box."""
+    """The (row, col) of every tile list_tiles offers with BBOX set to box.
+
+    Args:
+        stats: The stats of the frame, from get_stats.
+        monkeypatch: pytest's monkeypatch fixture.
+        box: The BBOX value: xmin,ymin,xmax,ymax.
+        crs: The BBOX_CRS value.
+
+    Returns:
+        The (row, col) of each tile that is offered.
+    """
     monkeypatch.setattr(tileserver, "BBOX", box)
     monkeypatch.setattr(tileserver, "BBOX_CRS", crs)
     return {(t["row"], t["col"]) for t in tileserver.list_tiles(stats, TILE, 0.05)}

@@ -33,10 +33,19 @@ Navigate to the project directory.
 
 ## 2. Environment Setup
 
-Activate the existing Python virtual environment:
+If the Python virtual environment already exists, activate it:
 
 ```bash
 source .venv/bin/activate
+```
+
+Otherwise, create a new virtual environment and install the required
+dependencies using the requirements file provided with the project:
+
+```bash
+python -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
 ```
 
 Set the environment variables required by nnU-Net:
@@ -46,8 +55,6 @@ export nnUNet_raw="$PWD/nnUNet_raw"
 export nnUNet_preprocessed="$PWD/nnUNet_preprocessed"
 export nnUNet_results="$PWD/nnUNet_results"
 ```
-
-The required dependencies are documented in the project folder.
 
 ## 3. Data Preprocessing
 

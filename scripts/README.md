@@ -29,6 +29,18 @@ You can run the scripts with **Docker + Make** or with **`uv`**.
 
 (Same pattern for `split-tiles`, `split-tiles-custom`, `split-tiles-pine-island` and `plot-split-steps`, each with a `-local` version.)
 
+Amery or Pine Island: the frames of each region are in their own folder inside `DATA_DIR`:
+
+| Region | Frames folder | `--region` (km) |
+| --- | --- | --- |
+| Amery Ice Shelf | `nisar_data/nisar_gcov_amery` | `1989.355 644.7 2218.703 771.01` |
+| Pine Island | `nisar_data/nisar_gcov_pig` | `-1686.068 -362.187 -1561.229 -255.680` |
+
+The scripts read the folder in `LABELSTUDIO_IMAGE_SUBDIR` (in `.env`), so set it to the region you want
+(for example `LABELSTUDIO_IMAGE_SUBDIR=nisar_data/nisar_gcov_pig`). Or pass the folder for one run with
+`--image-dir`: with `uv` it is `$DATA_DIR/nisar_data/nisar_gcov_pig`, and in Docker the data is mounted at `/data`,
+so it is `/data/nisar_data/nisar_gcov_pig`. The region and the folder must match, or no tile falls inside the box.
+
 Before you start:
 
 - Docker: Docker must be running, and `.env` must have `DATA_DIR` (see the main README).

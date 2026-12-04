@@ -143,3 +143,11 @@ venv.bak/
 # data directory
 data/
 
+# reproduction/: third-party module and generated outputs (see reproduction/README.md)
+reproduction/unet.py
+reproduction/patches_*/
+reproduction/run*/
+reproduction/*_plots/
+reproduction/*_eval.png
+*.pt
+*.npz

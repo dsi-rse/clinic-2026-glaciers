@@ -30,7 +30,11 @@ DEFAULT_ZOOM_KM = 30
 
 
 def parse_args() -> argparse.Namespace:
-    """Read the command line options."""
+    """Read the command line options.
+
+    Returns:
+        The options.
+    """
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument(
         "--stack-id",
@@ -56,7 +60,11 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Find the frames of the stack, plot them and save the picture."""
+    """Find the frames of the stack, plot them and save the picture.
+
+    Raises:
+        SystemExit: If the stack has no downloaded frames, or its frames cannot be read.
+    """
     args = parse_args()
     try:
         stack_id = get_stack_id(args.stack_id)

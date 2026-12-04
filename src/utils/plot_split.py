@@ -32,6 +32,14 @@ def get_blocks(table: pd.DataFrame, block_km: float, tile_m: float) -> pd.DataFr
     """One row per block that holds a tile: its lower left corner (km) and its color.
 
     The grid starts at the lower left corner of the tiles, as in split_by_blocks.
+
+    Args:
+        table: Output of split_by_blocks, with the block columns of each tile.
+        block_km: Side of a block, in km.
+        tile_m: Side of a tile, in metres.
+
+    Returns:
+        One row per block, with its block_x, block_y, block_color, x_km and y_km.
     """
     block_m = block_km * METRES_PER_KM
     blocks = table[BLOCK_COLUMNS].drop_duplicates().copy()
@@ -44,7 +52,17 @@ def get_blocks(table: pd.DataFrame, block_km: float, tile_m: float) -> pd.DataFr
 def make_squares(
     x_km: pd.Series, y_km: pd.Series, side_km: float, centered: bool
 ) -> list[Rectangle]:
-    """Square patches. centered: x, y are the center of each square, else its lower left."""
+    """Make one square patch for each position.
+
+    Args:
+        x_km: x positions, in km.
+        y_km: y positions, in km.
+        side_km: Side of each square, in km.
+        centered: If True, x and y are the center of each square. Otherwise, the lower left corner.
+
+    Returns:
+        One Rectangle patch per position.
+    """
     shift = side_km / 2 if centered else 0
     return [
         Rectangle((x - shift, y - shift), side_km, side_km)
@@ -53,7 +71,15 @@ def make_squares(
 
 
 def get_region(table: pd.DataFrame, tile_km: float) -> object:
-    """The area covered by the tiles (the area of analysis), as a smooth shape in km."""
+    """Get the area covered by the tiles (the area of analysis), as a smooth shape in km.
+
+    Args:
+        table: Tiles with their center in x_m and y_m (metres).
+        tile_km: Side of a tile, in km.
+
+    Returns:
+        A shapely shape in km, with the hairline gaps between frames closed.
+    """
     half = tile_km / 2
     squares = [
         box(x - half, y - half, x + half, y + half)
@@ -68,7 +94,12 @@ def get_region(table: pd.DataFrame, tile_km: float) -> object:
 
 
 def draw_region(ax: object, region: object) -> None:
-    """Fill the area of analysis in light gray and outline it."""
+    """Fill the area of analysis in light gray and outline it.
+
+    Args:
+        ax: Matplotlib axes to draw on.
+        region: Shape returned by get_region.
+    """
     for part in getattr(region, "geoms", [region]):
         x_edge, y_edge = part.exterior.xy
         ax.fill(x_edge, y_edge, color=REGION_COLOR, zorder=0)
@@ -78,7 +109,15 @@ def draw_region(ax: object, region: object) -> None:
 def draw_blocks(
     ax: object, blocks: pd.DataFrame, block_km: float, alpha: float, filled: bool
 ) -> None:
-    """Draw the blocks. filled: tinted with their color. Otherwise only the borders."""
+    """Draw the blocks, tinted with their color or only their borders.
+
+    Args:
+        ax: Matplotlib axes to draw on.
+        blocks: Output of get_blocks.
+        block_km: Side of a block, in km.
+        alpha: Opacity of the tint (used when filled is True).
+        filled: If True, tint each block with its color. Otherwise, draw only the borders.
+    """
     if filled:
         for name, color in SPLIT_COLORS.items():
             of_color = blocks[blocks["block_color"] == name]
@@ -107,7 +146,12 @@ def draw_blocks(
 
 
 def clip_to_box(ax: object, region: tuple | None) -> None:
-    """Cut the blocks and tiles drawn so far at the bounding box, so the area is the box."""
+    """Cut the blocks and tiles drawn so far at the bounding box, so the area is the box.
+
+    Args:
+        ax: Matplotlib axes that already hold the blocks and tiles.
+        region: Bounding box (x_min, y_min, x_max, y_max in km). If None, nothing is cut.
+    """
     if region is None:
         return
     x_min, y_min, x_max, y_max = region
@@ -119,7 +163,13 @@ def clip_to_box(ax: object, region: tuple | None) -> None:
 
 
 def legend_below(ax: object, handles: list, ncol: int | None = None) -> None:
-    """Put the legend outside the plot, right after the x axis title."""
+    """Put the legend outside the plot, right after the x axis title.
+
+    Args:
+        ax: Matplotlib axes to put the legend on.
+        handles: Legend entries.
+        ncol: Number of legend columns. Default: one column per entry.
+    """
     ax.legend(
         handles=handles,
         loc="upper center",
@@ -136,10 +186,18 @@ def plot_tile_split(
     block_km: float,
     region: tuple[float, float, float, float] | None = None,
 ) -> None:
-    """Save the three-panel map. table is the output of split_by_blocks.
+    """Save the three-panel map of the split: blocks, tiles over the blocks, and the split of tiles.
 
-    region is the rectangle (x_min, y_min, x_max, y_max in km) used as the area of analysis.
-    Without it, the area is the outline of the tiles.
+    Args:
+        table: Output of split_by_blocks.
+        tile_m: Side of a tile, in metres.
+        output: Path of the PNG file to write.
+        block_km: Side of a block, in km.
+        region: Bounding box (x_min, y_min, x_max, y_max in km) used as the area of analysis.
+            Without it, the area is the outline of the tiles.
+
+    Raises:
+        ValueError: If the table has no block columns (the split was made by an older version).
     """
     missing = [name for name in BLOCK_COLUMNS if name not in table.columns]
     if missing:

@@ -9,6 +9,14 @@
 | [`plot_ice_movement.py`](#plot_ice_movementpy) | Plots all the dates of one stack to see how the ice moves | `make plot-ice-movement ARGS="--stack-id 077_A_140"` |
 | [`make_mosaic.py`](#make_mosaicpy) | Stitches one month's frames into a GeoTIFF mosaic to check coverage in QGIS | `docker compose run --rm clinic-2026-glaciers python scripts/make_mosaic.py --help` |
 
+## Figures of the final presentation
+
+| Slide | Figure | How to make it |
+| --- | --- | --- |
+| Building a fair test set | Two radar images with their tiles kept for training, test or left out (Amery Ice Shelf, July 2026) | `make plot-split-steps ARGS="--region 1989.355 644.7 2218.703 771.01 --tile-size 2048 --block-km 163.84 --gap-km 0 --date-prefix 202607 --stack-ids 062_D_123 041_A_143 --n-stacks 2 --max-dates 1"`. The figure is `4_sample_split.png` in `DATA_DIR/split_steps`. |
+| Enhancing crevasse visibility | Original and enhanced tile | `enhance_contrast.py` (see [its section](#enhance_contrastpy)). |
+| Our data, Defining the study area | The Amery radar image with the red study-area box | Not scripted yet: it will come with the `bounding_boxes/` folder. |
+
 ## Setup
 
 You can run the scripts with **Docker + Make** or with **`uv`**.
@@ -266,12 +274,20 @@ helpers in `src/utils/plot_split.py`.
 | `1_study_area.png` | The border of the study area (all frames) and the bounding box, if `--region` is given. |
 | `2_blocks.png` | The area left after the box, with the checkerboard of train and test blocks. |
 | `3_sample_tiles.png` | The tiles of a few sample stacks as outlines over the blocks. |
-| `4_sample_split.png` | The same tiles with their radar image: violet edge = train, green = test, faded gray = dropped. One panel per stack and date. |
+| `4_sample_split.png` | The same tiles with their radar image: violet edge = train, green = test, faded gray = dropped. One panel per stack and date. With one date per stack, the panels are side by side. |
 
 A stack id is the track, the direction and the frame (for example `077_A_140`): the same
 place on different dates.
 
 ### Run it
+
+For the Amery Ice Shelf (the figure of the final presentation):
+
+```bash
+make plot-split-steps ARGS="--region 1989.355 644.7 2218.703 771.01 --tile-size 2048 --block-km 163.84 --gap-km 0 --date-prefix 202607 --stack-ids 062_D_123 041_A_143 --n-stacks 2 --max-dates 1"
+```
+
+For Pine Island:
 
 ```bash
 make plot-split-steps ARGS="--region -1686.068 -362.187 -1561.229 -255.680 --tile-size 1024 --block-km 40.96 --gap-km 0 --stack-ids 077_A_140 019_A_141 091_A_140"
@@ -312,6 +328,9 @@ done
 - Pictures 3 and 4 read the images of the sample stacks, so a run takes a few minutes.
 - In a small box, a stack that covers one corner falls in one block, so it can be all train
   or all test.
+- Each radar image covers only part of the box, so a sample stack may show only a slice of it.
+  Pick `--stack-ids` whose frames cover most of the box (the default picks the stacks with the
+  most frames, not the most tiles in the box).
 
 ## `plot_ice_movement.py`
 

@@ -27,6 +27,8 @@ rows of the table).
 | [`test_assign_tiles_split_csv.py`](test_assign_tiles_split_csv.py) | The `--split-csv` and `--augmentation` options of `assign_tiles.py`: which tiles are read from the split and from the augmented frames. | Label Studio |
 | [`test_setup_assignments.py`](test_setup_assignments.py) | [`labelstudio/setup.sh`](../labelstudio/setup.sh): which tasks are loaded for each person and tier, re-runs without duplicates, and work already done is never deleted. It runs the real script (through bash) against small fakes of the Label Studio and tile server APIs, so it uses `subprocess`. | Label Studio |
 | [`test_stack_plot.py`](test_stack_plot.py) | [`src/utils/stack_plot.py`](../src/utils/stack_plot.py): the helpers of the ice movement plot (stack ids, dates). | Figure scripts |
+| [`test_plot_split_steps.py`](test_plot_split_steps.py) | [`scripts/plot_split_steps.py`](../scripts/plot_split_steps.py): which stacks are chosen for the sample, the four pictures are written, and the tiles of each split are counted. It uses a fake tile server, and also exercises [`src/utils/plot_split.py`](../src/utils/plot_split.py). | Figure scripts |
+| [`test_plot_ice_movement.py`](test_plot_ice_movement.py) | [`scripts/plot_ice_movement.py`](../scripts/plot_ice_movement.py): the options, the clear messages when the stack or the frames are missing, and that the frames are plotted oldest first. | Figure scripts |
 | [`../labelstudio/tileserver/test_tileserver.py`](../labelstudio/tileserver/test_tileserver.py) | The tile server that turns HDF5 frames into PNG tiles. | Label Studio |
 | [`../scripts/test_make_mosaic.py`](../scripts/test_make_mosaic.py) | [`scripts/make_mosaic.py`](../scripts/make_mosaic.py). | Figure scripts |
 
@@ -34,7 +36,6 @@ rows of the table).
 
 ## Not tested yet
 
-`scripts/split_tiles.py`, `scripts/enhance_contrast.py`, `scripts/plot_split_steps.py`,
-`scripts/plot_ice_movement.py` and `src/utils/plot_split.py` have no test of their own. They read real frames
-and draw figures, so we check them by running them (see [`scripts/README.md`](../scripts/README.md)).
+`scripts/split_tiles.py` and `scripts/enhance_contrast.py` have no test of their own. They read real frames,
+so we check them by running them (see [`scripts/README.md`](../scripts/README.md)).
 `split_tiles.py` is also run as the second step of the pipeline.

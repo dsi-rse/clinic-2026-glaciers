@@ -3,6 +3,8 @@
 | Script | What it does | Quick start (Docker) |
 | --- | --- | --- |
 | [`enhance_contrast.py`](#enhance_contrastpy) | Makes CLAHE and high-pass versions of NISAR tiles | `make enhance-contrast` |
+| [`run_black_tophat.py`](#run_black_tophatpy) | Applies black top-hat enhancement to selected NISAR tiles for visual comparison | `docker compose run --rm clinic-2026-glaciers python scripts/run_black_tophat.py` |
+| [`enhance.py`](#enhancepy) | Applies black top-hat enhancement or unsharp masking to an entire NISAR frame | See instructions below |
 | [`split_tiles.py`](#split_tilespy) | Splits tiles into train and test with a checkerboard | `make split-tiles` |
 | [`plot_split_steps.py`](#plot_split_stepspy) | Draws the split in four pictures: study area, blocks, sample tiles, tiles after the split | `make plot-split-steps ARGS="--tile-size 1024 --block-km 40.96"` |
 | [`run_pipeline.py`](#run_pipelinepy) | Prepares the tiles for labeling in order: box, split, tiles to label, assignment | `make run-pipeline` |
@@ -128,6 +130,246 @@ Every PNG is named `<frame>_r<row>_c<col>.png`.
   is computed. Later runs are quick.
 - Box keeps some frames online-only. If reading a frame times out, download it first
   (right-click in Finder, Make Available Offline), or pass a downloaded frame with `--frames`.
+
+---
+
+---
+
+## `run_black_tophat.py`
+
+### What it does
+
+Applies morphological black top-hat enhancement to selected NISAR tiles
+to improve the visibility of narrow, dark features such as glacier
+crevasses.
+
+The black top-hat response is calculated as the difference between the
+morphologically closed image and the original image. This response is
+subtracted from the original image to enhance dark features relative
+to their surroundings.
+
+This script is intended for visual inspection and comparison.
+To generate enhanced HDF5 frames for the labeling pipeline, use
+[`enhance.py`](#enhancepy) instead.
+
+### Configuration
+
+Before running the script, adjust the following variables in
+`scripts/run_black_tophat.py` as needed:
+
+| Variable | Default | What it does |
+| --- | --- | --- |
+| `DATA_DIR` | `DATA_ROOT/nisar_data/nisar_gcov_pig` | Folder containing the input NISAR frames. |
+| `FRAME_NAME` | A selected Pine Island NISAR frame | Name of the input HDF5 file. |
+| `TILES` | `[(4, 2), (5, 3)]` | Tiles to process, specified as `(row, col)` pairs. |
+| `RADIUS` | 4 | Radius of the morphological structuring element in pixels. |
+| `OUTPUT_DIR` | `DATA_ROOT/black_tophat_augmentation` | Folder where the results are saved. |
+
+`DATA_ROOT` is read from the `DATA_DIR` environment variable and
+defaults to `/data` if the variable is not set.
+
+### Run it
+
+Run from the repository root.
+
+With Docker:
+
+```bash
+docker compose run --rm clinic-2026-glaciers \
+    python scripts/run_black_tophat.py
+```
+
+With `uv`:
+
+```bash
+uv run python scripts/run_black_tophat.py
+```
+
+For local execution, make sure the `DATA_DIR` environment variable
+points to your local data folder.
+
+### Output
+
+Results are saved in `DATA_ROOT/black_tophat_augmentation/`, with a
+separate folder for each processed tile.
+
+For example:
+
+```text
+black_tophat_augmentation/
+    tile_4_2/
+        original.png
+        black_tophat_enhanced.png
+        black_tophat_response.png
+        comparison.png
+    tile_5_3/
+        ...
+```
+
+| File | What it shows |
+| --- | --- |
+| `original.png` | Original NISAR tile in dB. |
+| `black_tophat_enhanced.png` | Tile with enhanced dark features. |
+| `black_tophat_response.png` | Dark features identified by the morphological filter. |
+| `comparison.png` | Original and enhanced tiles side by side. |
+
+The original and enhanced images use the same display contrast range
+to allow consistent visual comparisons.
+
+### Good to know
+
+- A larger radius changes the scale of the features being enhanced.
+- Invalid pixels are temporarily filled during filtering and restored
+  afterward.
+- Tiles with no valid pixels are skipped.
+- Black top-hat may also enhance dark features unrelated to crevasses.
+- This script generates PNG images, not enhanced HDF5 frames.
+
+---
+
+## `enhance.py`
+
+### What it does
+
+Applies image enhancement to an entire NISAR GCOV HDF5 frame.
+Unlike the tile-level scripts, this script generates a new HDF5 file
+that can be used directly in the data preparation and labeling pipeline.
+
+Two enhancement methods are supported:
+
+| Method | Effect |
+| --- | --- |
+| Black top-hat | Enhances narrow, dark features such as crevasses. |
+| Unsharp masking | Sharpens local features and edges. |
+
+The frame is processed in chunks with overlapping boundaries to
+reduce memory usage and maintain consistent filtering across chunk
+boundaries.
+
+The output preserves the original image dimensions, spatial coordinates,
+projection, and invalid pixel locations. The original HDF5 file is
+not modified.
+
+### Run it
+
+Run from the repository root after completing the setup above.
+
+With `uv`:
+
+```bash
+# Black top-hat
+uv run python scripts/enhance.py \
+    /path/to/frame.h5 \
+    /path/to/frame_black_tophat.h5 \
+    --method black-tophat
+
+# Unsharp masking
+uv run python scripts/enhance.py \
+    /path/to/frame.h5 \
+    /path/to/frame_unsharp_mask.h5 \
+    --method unsharp
+```
+
+With Docker (`/data` corresponds to `DATA_DIR` in `.env`):
+
+```bash
+# Black top-hat
+docker compose run --rm clinic-2026-glaciers \
+    python scripts/enhance.py \
+    /data/frame.h5 \
+    /data/frame_black_tophat.h5 \
+    --method black-tophat
+
+# Unsharp masking
+docker compose run --rm clinic-2026-glaciers \
+    python scripts/enhance.py \
+    /data/frame.h5 \
+    /data/frame_unsharp_mask.h5 \
+    --method unsharp
+```
+
+Replace the example paths with the actual paths to the NISAR frames.
+
+### Options
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `input` | required | Path to the original NISAR HDF5 file. |
+| `output` | required | Path to the new enhanced HDF5 file. |
+| `--method` | `black-tophat` | Enhancement method: `black-tophat` or `unsharp`. |
+| `--chunk-size` | 2048 | Pixels per chunk side. Must be a positive multiple of 512. |
+
+Run the script with `--help` for the available options:
+
+```bash
+uv run python scripts/enhance.py --help
+```
+
+### Output filenames
+
+For compatibility with the labeling pipeline, save enhanced frames
+alongside the original frames using the following naming convention:
+
+| Method | Filename |
+| --- | --- |
+| Original | `<name>.h5` |
+| Black top-hat | `<name>_black_tophat.h5` |
+| Unsharp masking | `<name>_unsharp_mask.h5` |
+
+Note that the command-line method is `black-tophat`, but the output
+filename must end in `_black_tophat.h5`.
+
+Similarly, the command-line method `unsharp` corresponds to the
+filename suffix `_unsharp_mask.h5`.
+
+### Use enhanced frames in the labeling pipeline
+
+After generating enhanced copies of the required frames, run:
+
+```bash
+# Black top-hat
+make run-pipeline-local ARGS="--augmentation black_tophat"
+
+# Unsharp masking
+make run-pipeline-local ARGS="--augmentation unsharp_mask"
+```
+
+With Docker:
+
+```bash
+make run-pipeline ARGS="--augmentation black_tophat"
+```
+
+The spatial train-test split is calculated using the original frames
+and remains unchanged across enhancement methods. The tile assignments
+reference the enhanced frames instead.
+
+See the [augmentation instructions](#augmentation) for more details.
+
+### Supporting code
+
+The enhancement scripts use the following modules in
+`src/utils/inference_strategies/`:
+
+| File | What it does |
+| --- | --- |
+| `black_tophat.py` | Implements morphological black top-hat enhancement. |
+| `unsharp_mask.py` | Implements unsharp masking. |
+| `nisar_preprocessing.py` | Loads NISAR tiles and handles backscatter conversion and invalid pixels. |
+| `full_frame_enhancement.py` | Applies enhancement to full HDF5 frames using chunked processing. |
+
+### Good to know
+
+- Only the frequency A HHHH backscatter layer is enhanced.
+- Full-frame enhancement may take several minutes and requires
+  additional disk space.
+- Make sure Box files are available offline before processing.
+- Use the exact output filename suffixes expected by the labeling
+  pipeline.
+- Enhanced backscatter values should not be treated as original
+  calibrated radar measurements.
+- Enhancement improves feature visibility but does not automatically
+  identify or segment crevasses.
 
 ---
 
@@ -519,18 +761,112 @@ make run-pipeline-local ARGS="--region 1700 620 2200 800 --block-km 122.88"
 
 ### Augmentation
 
-The augmented frames are made outside the pipeline and saved **in the same folder as the original frames**,
-named `<original name>_<method>.h5`, for example `NISAR_..._001_black_tophat.h5`. With `--augmentation black_tophat`:
+The pipeline supports the use of enhanced NISAR frames for manual
+labeling while maintaining the same spatial train-test split.
 
-- The **split uses the original frames** (augmented files are ignored), so train and test are exactly the same for
-  every method and for no augmentation. Methods can be compared fairly.
-- The **assignment uses the augmented frames**: the JSON has `..._black_tophat.h5`, so Label Studio shows those tiles.
-- The pipeline stops at the start, naming a missing file, if a frame has no augmented copy.
-- Each method has its own run folder, and the JSON file name ends with the method, for example `..._seed42_black_tophat.json`.
-- Each person uses the same `LABELSTUDIO_IMAGE_SUBDIR` as before. Only the JSON changes.
+#### Step 1: Generate enhanced frames
 
-Augmented files in that folder are ignored by `split_tiles.py` and `plot_split_steps.py` too (also names like
-`..._black_tophat_r4.h5`). Without `--augmentation`, the pipeline uses the original frames as before.
+Enhanced frames are generated outside the pipeline using
+[`enhance.py`](#enhancepy).
+
+For example, to apply black top-hat enhancement:
+
+```bash
+uv run python scripts/enhance.py \
+    /path/to/frame.h5 \
+    /path/to/frame_black_tophat.h5 \
+    --method black-tophat
+```
+
+Generate enhanced copies of all frames required for the pipeline.
+
+Save the enhanced frames **in the same folder as the original frames**,
+using the following naming convention:
+
+```text
+nisar_gcov_amery/
+    <frame_name>.h5
+    <frame_name>_black_tophat.h5
+    <frame_name>_unsharp_mask.h5
+```
+
+#### Step 2: Run the pipeline with augmentation
+
+With `uv`:
+
+```bash
+# Original frames (no augmentation)
+make run-pipeline-local
+
+# Black top-hat
+make run-pipeline-local ARGS="--augmentation black_tophat"
+
+# Unsharp masking
+make run-pipeline-local ARGS="--augmentation unsharp_mask"
+```
+
+With Docker:
+
+```bash
+make run-pipeline ARGS="--augmentation black_tophat"
+```
+
+Other pipeline options can be specified in the same command:
+
+```bash
+make run-pipeline-local ARGS="--augmentation black_tophat --tile-size 2048 --block-km 163.84"
+```
+
+#### Step 3: Load enhanced tiles in Label Studio
+
+Follow the instructions printed by the pipeline to update your `.env`
+file. Use the assignment JSON generated for the selected enhancement
+method.
+
+The `LABELSTUDIO_IMAGE_SUBDIR` remains the same as for the original
+frames. Only the assignment JSON changes.
+
+Start Label Studio:
+
+```bash
+make labelstudio
+```
+
+#### Supported augmentation options
+
+| `--augmentation` | Expected filename suffix |
+| --- | --- |
+| `none` | `.h5` (original frame) |
+| `black_tophat` | `_black_tophat.h5` |
+| `unsharp_mask` | `_unsharp_mask.h5` |
+| `clahe` | `_clahe.h5` |
+| `high_pass` | `_high_pass.h5` |
+
+Note that `enhance.py` currently generates full-frame black top-hat
+and unsharp masking outputs. The pipeline also accepts CLAHE and
+high-pass frames if compatible enhanced HDF5 files have already
+been generated.
+
+#### How augmentation works in the pipeline
+
+- The **split uses the original frames**. Enhanced files are ignored
+  during spatial splitting, so train and test remain the same across
+  enhancement methods when the other split settings are unchanged.
+- The **assignment uses the enhanced frames**. The assignment JSON
+  references the corresponding enhanced HDF5 files so that Label
+  Studio displays enhanced tiles.
+- The pipeline stops if a required frame has no enhanced copy.
+- Each enhancement method has its own run folder and assignment JSON.
+  For example, a black top-hat assignment filename ends in
+  `_seed42_black_tophat.json`.
+- Enhanced frames are also ignored by `split_tiles.py` and
+  `plot_split_steps.py`.
+
+This allows different enhancement methods to be compared using the
+same spatial train-test split, without introducing spatial data leakage
+through augmentation.
+
+Without `--augmentation`, the pipeline uses the original frames.
 
 ### After the pipeline: load your tiles (by hand)
 

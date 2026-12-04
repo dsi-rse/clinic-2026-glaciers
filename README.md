@@ -46,6 +46,77 @@ If you prefer to develop inside a container with VS Code then do the following s
 2. At the bottom right a window may appear that says `Folder contains a Dev Container configuration file...`. If it does, select, `Reopen in Container` and you are done. Otherwise proceed to next step. 
 3. Click the blue or green rectangle in the bottom left of VS code (should say something like `><` or `>< WSL`). Options should appear in the top center of your screen. Select `Reopen in Container`.
 
+### Image Enhancement and Augmentation
+
+Image enhancement techniques are used to improve the visibility of
+glacier crevasses in NISAR radar imagery, making them easier to identify
+during manual labeling and subsequent image segmentation.
+
+The following enhancement methods are supported:
+
+| Method | Description |
+| --- | --- |
+| Black top-hat | Enhances thin, dark features such as crevasses relative to their surroundings. |
+| Unsharp masking | Enhances local edges and fine-scale image features. |
+
+#### Enhance a full NISAR frame
+
+From the repository root, install the project dependencies:
+
+```bash
+uv sync
+```
+
+To apply black top-hat enhancement:
+
+```bash
+uv run python scripts/enhance.py \
+    /path/to/input.h5 \
+    /path/to/input_black_tophat.h5 \
+    --method black-tophat
+```
+
+To apply unsharp masking:
+
+```bash
+uv run python scripts/enhance.py \
+    /path/to/input.h5 \
+    /path/to/input_unsharp_mask.h5 \
+    --method unsharp
+```
+
+Replace the example paths with the actual paths to your NISAR frames.
+
+The enhanced images are saved as new HDF5 files, preserving the original
+image dimensions, spatial coordinates, projection, and invalid pixel
+locations. The original files are not modified.
+
+#### Use enhanced images in the labeling pipeline
+
+Save the enhanced frames in the same directory as the original frames
+using the following naming convention:
+
+- Original: `<frame_name>.h5`
+- Black top-hat: `<frame_name>_black_tophat.h5`
+- Unsharp masking: `<frame_name>_unsharp_mask.h5`
+
+To prepare enhanced images for labeling:
+
+```bash
+make pipeline-local ARGS="--augmentation black_tophat"
+```
+
+For unsharp masking:
+
+```bash
+make pipeline-local ARGS="--augmentation unsharp_mask"
+```
+
+The spatial train-test split remains unchanged across enhancement methods,
+allowing consistent comparisons between original and enhanced images.
+
+For detailed usage instructions, configuration options, and tile-level
+visualizations, see [`scripts/README.md`](scripts/README.md).
 
 
 

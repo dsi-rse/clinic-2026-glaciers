@@ -29,6 +29,7 @@ rows of the table).
 | [`test_stack_plot.py`](test_stack_plot.py) | [`src/utils/stack_plot.py`](../src/utils/stack_plot.py): the helpers of the ice movement plot (stack ids, dates). | Figure scripts |
 | [`test_plot_split_steps.py`](test_plot_split_steps.py) | [`scripts/plot_split_steps.py`](../scripts/plot_split_steps.py): which stacks are chosen for the sample, the four pictures are written, and the tiles of each split are counted. It uses a fake tile server, and also exercises [`src/utils/plot_split.py`](../src/utils/plot_split.py). | Figure scripts |
 | [`test_plot_ice_movement.py`](test_plot_ice_movement.py) | [`scripts/plot_ice_movement.py`](../scripts/plot_ice_movement.py): the options, the clear messages when the stack or the frames are missing, and that the frames are plotted oldest first. | Figure scripts |
+| [`test_get_pine_island_box.py`](test_get_pine_island_box.py) | [`boundary_box/pine_island/get_pine_island_box.py`](../boundary_box/pine_island/get_pine_island_box.py): the box holds every polygon, the km values for `--region`, the corner order, clear errors, and that the committed outline gives the box used by the pipeline. | Bounding boxes |
 | [`../labelstudio/tileserver/test_tileserver.py`](../labelstudio/tileserver/test_tileserver.py) | The tile server that turns HDF5 frames into PNG tiles. | Label Studio |
 | [`../scripts/test_make_mosaic.py`](../scripts/test_make_mosaic.py) | [`scripts/make_mosaic.py`](../scripts/make_mosaic.py). | Figure scripts |
 

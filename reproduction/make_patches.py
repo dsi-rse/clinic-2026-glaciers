@@ -38,6 +38,21 @@ CREVASSE_SCORE = 0.5
 CREVASSE_PATCH_FRAC = 0.001
 
 
+def read_strip(
+    src: rasterio.DatasetReader, row0: int, width: int, rows: int
+) -> tuple[np.ndarray, np.ndarray]:
+    """Read a strip of rows and a mask of the pixels that hold real data.
+
+    The mask uses the raster's own validity mask, so pixels equal to its NoData value
+    (for example -9999) count as invalid even though they are finite numbers. Pixels
+    that are NaN are invalid too, in case the file has no NoData value set.
+    """
+    window = Window(0, row0, width, rows)
+    data = src.read(1, window=window).astype(np.float32)
+    valid = src.read_masks(1, window=window) > 0
+    return data, valid & np.isfinite(data)
+
+
 def main() -> None:
     """Parse the command line, cut the patches, and write index.csv."""
     ap = argparse.ArgumentParser(
@@ -105,13 +120,9 @@ def main() -> None:
         print(f"common area: {height} x {width} pixels, pixel size {res} m")
 
         for r0 in range(0, height - patch + 1, stride):
-            img_strip = sb.read(1, window=Window(0, r0, width, patch)).astype(
-                np.float32
-            )
-            lab_strip = sf.read(1, window=Window(0, r0, width, patch)).astype(
-                np.float32
-            )
-            valid_strip = np.isfinite(img_strip) & np.isfinite(lab_strip)
+            img_strip, img_valid = read_strip(sb, r0, width, patch)
+            lab_strip, lab_valid = read_strip(sf, r0, width, patch)
+            valid_strip = img_valid & lab_valid
             if not valid_strip.any():
                 continue
 
@@ -148,6 +159,7 @@ def main() -> None:
                         "col_px": c0,
                         "x_m": x_left + c0 * res,
                         "y_m": y_top - r0 * res,
+                        "patch_size": patch,
                         "valid_frac": round(n_valid / (patch * patch), 4),
                         "mean_label": round(float(lab[v].mean()), 4),
                         "pos_frac": round(pos_frac, 4),

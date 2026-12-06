@@ -71,6 +71,35 @@ def split_by_block(
     return train, val, sorted(val_groups)
 
 
+def patch_size_of(rows: list[Row], patch_dir: str | Path) -> int:
+    """Return the patch size from the index, or from the first saved patch if it is missing."""
+    if "patch_size" in rows[0]:
+        return int(rows[0]["patch_size"])
+    first = np.load(Path(patch_dir) / "patches" / f"{rows[0]['patch_id']}.npz")
+    return int(first["label"].shape[-1])
+
+
+def drop_overlapping(
+    train: list[Row], val: list[Row], size: int
+) -> tuple[list[Row], int]:
+    """Drop training patches that share any pixel with a validation patch.
+
+    Patches made with a stride smaller than the patch size overlap their neighbours, so
+    two patches on either side of a block boundary can share pixels. Two square patches
+    share pixels when both their row and column offsets are smaller than the patch size.
+    """
+    if not train or not val:
+        return train, 0
+    train_rows = np.array([int(r["row_px"]) for r in train])
+    train_cols = np.array([int(r["col_px"]) for r in train])
+    clash = np.zeros(len(train), dtype=bool)
+    for r in val:
+        row, col = int(r["row_px"]), int(r["col_px"])
+        clash |= (np.abs(train_rows - row) < size) & (np.abs(train_cols - col) < size)
+    kept = [r for r, bad in zip(train, clash, strict=True) if not bad]
+    return kept, int(clash.sum())
+
+
 class PatchDataset(Dataset):
     """Patches saved by make_patches.py: image, soft label, and valid-pixel mask."""
 
@@ -220,6 +249,13 @@ def main() -> None:
     train_rows, val_rows, val_groups = split_by_block(
         rows, args.val_frac, args.block_km, args.seed
     )
+    train_rows, n_dropped = drop_overlapping(
+        train_rows, val_rows, patch_size_of(rows, args.patch_dir)
+    )
+    if n_dropped:
+        print(
+            f"dropped {n_dropped} training patches that share pixels with validation patches"
+        )
     split = {
         "val_blocks": val_groups,
         "train_patches": [r["patch_id"] for r in train_rows],

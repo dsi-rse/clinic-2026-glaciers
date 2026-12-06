@@ -6,8 +6,8 @@ The goal was to learn how the method works before our NISAR data is available. A
 
 ## What this does
 
-1. `make_patches.py` cuts the two continent-sized GeoTIFFs into matching 256×256 patches (radar image plus the authors' fracture score for the same pixels) and records each patch's map position in `index.csv`.
-2. `train_unet.py` trains the paper's shallow U-Net on those patches from random weights, with a train/validation split by 500 km geographic block.
+1. `make_patches.py` cuts the two continent-sized GeoTIFFs into matching 256×256 patches (radar image plus the authors' fracture score for the same pixels) and records each patch's map position and size in `index.csv`. Pixels that a file marks as NoData (its declared NoData value such as -9999, or NaN) count as invalid and are zeroed.
+2. `train_unet.py` trains the paper's shallow U-Net on those patches from random weights, with a train/validation split by 500 km geographic block. If the patches overlap (`--stride` smaller than the patch size), training patches that share any pixel with a validation patch are dropped, so the two sets never share pixels. The script prints how many were dropped.
 3. `plot_predictions.py` saves side-by-side pictures (input, authors' map, prediction) for validation patches, plus a few numbers on how well the prediction separates crevasse pixels from background.
 4. `test_pipeline.py` has tests on small synthetic inputs (see "Tests").
 
@@ -21,7 +21,7 @@ make run-interactive        # Docker; opens a shell with the environment install
 uv sync
 ```
 
-Note that on Linux, `torch` from PyPI pulls in the CUDA libraries, so the first install downloads several GB.
+Dependencies are locked in `uv.lock`, and the Docker image runs `uv sync --locked`. After changing the dependencies in `pyproject.toml`, run `uv lock` and commit the updated `uv.lock`. Note that on Linux, `torch` from PyPI pulls in the CUDA libraries, so the first install downloads several GB.
 
 ### `unet.py` (not in this repository)
 
@@ -70,7 +70,7 @@ python plot_predictions.py --run-dir "$D/run1" --patch-dir "$D/patches_2021"
 pytest reproduction/test_pipeline.py
 ```
 
-They run in seconds on small synthetic inputs and cover patch generation (shapes, ranges, map positions, cropping to the shared area), invalid-pixel handling (no-data pixels are marked invalid and zeroed, and a patch with no data is skipped), the geographic train/validation split (no shared blocks, reproducible, and refuses a single block), and the masked loss (invalid pixels are ignored, class weights are applied, and the value is correct for simple cases). They do not repeat a training run or test the paper's U-Net.
+They run in seconds on small synthetic inputs and cover patch generation (shapes, ranges, map positions, cropping to the shared area), invalid-pixel handling (NaN and a declared NoData value such as -9999 are marked invalid and zeroed, and a patch with too little data is skipped), the geographic train/validation split (no shared blocks, reproducible, refuses a single block, and no shared pixels between training and validation patches when the stride is smaller than the patch size), and the masked loss (invalid pixels are ignored, class weights are applied, and the value is correct for simple cases). They do not repeat a training run or test the paper's U-Net.
 
 ## What I found
 

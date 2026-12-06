@@ -26,7 +26,10 @@ HOLE_PIXELS = 10 * 10
 PATCH_HOLE = (slice(10, 20), slice(70 - PATCH, 80 - PATCH))
 
 
-def write_tif(path: Path, array: np.ndarray) -> None:
+NODATA = -9999.0  # a finite value that a file can declare as its NoData value
+
+
+def write_tif(path: Path, array: np.ndarray, nodata: float | None = None) -> None:
     """Write a single-band float32 GeoTIFF on the Antarctic polar stereographic grid."""
     transform = from_origin(X_LEFT, Y_TOP, PIXEL_M, PIXEL_M)
     with rasterio.open(
@@ -39,6 +42,7 @@ def write_tif(path: Path, array: np.ndarray) -> None:
         dtype="float32",
         crs="EPSG:3031",
         transform=transform,
+        nodata=nodata,
     ) as dst:
         dst.write(array.astype("float32"), 1)
 
@@ -98,6 +102,7 @@ def test_patch_generation(
         assert z["image"].shape == (1, PATCH, PATCH)
         assert z["label"].shape == (PATCH, PATCH)
         assert z["valid"].dtype == bool
+        assert int(row["patch_size"]) == PATCH
         assert z["image"].min() >= 0
         assert z["image"].max() <= 1
         assert z["label"].min() >= 0
@@ -125,6 +130,49 @@ def test_invalid_pixels(
     # a patch with no hole is entirely valid
     z0 = np.load(out / "patches" / "r0_c0.npz")
     assert z0["valid"].all()
+
+
+@pytest.mark.parametrize("which", ["backscatter", "fracture"])
+def test_declared_nodata_value_is_invalid(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, which: str
+) -> None:
+    """Pixels equal to the file's NoData value (-9999) are invalid, though they are finite."""
+    rng = np.random.default_rng(2)
+    backscatter = rng.normal(-12, 5, (HEIGHT, WIDTH_LABEL)).astype("float32")
+    fracture = rng.random((HEIGHT, WIDTH_LABEL)).astype("float32")
+    target = backscatter if which == "backscatter" else fracture
+    target[HOLE] = NODATA  # a finite marker value, not NaN
+    bs_path, fr_path = tmp_path / "bs.tif", tmp_path / "fr.tif"
+    write_tif(bs_path, backscatter, nodata=NODATA)
+    write_tif(fr_path, fracture, nodata=NODATA)
+
+    out = tmp_path / "patches"
+    run_make_patches(monkeypatch, (bs_path, fr_path), out)
+    z = np.load(out / "patches" / "r0_c64.npz")
+
+    assert not z["valid"][PATCH_HOLE].any()  # the NoData pixels are invalid
+    assert (z["label"][PATCH_HOLE] == 0).all()  # and are zeroed, not read as -9999
+    assert (z["image"][0][PATCH_HOLE] == 0).all()
+    assert int((~z["valid"]).sum()) == HOLE_PIXELS  # nothing else is lost
+
+
+def test_patch_that_is_mostly_nodata_is_skipped(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """A patch that is mostly the NoData value is dropped, like a patch with NaN."""
+    rng = np.random.default_rng(3)
+    backscatter = rng.normal(-12, 5, (HEIGHT, WIDTH_LABEL)).astype("float32")
+    fracture = rng.random((HEIGHT, WIDTH_LABEL)).astype("float32")
+    backscatter[:PATCH, :PATCH] = NODATA  # the whole first patch
+    bs_path, fr_path = tmp_path / "bs.tif", tmp_path / "fr.tif"
+    write_tif(bs_path, backscatter, nodata=NODATA)
+    write_tif(fr_path, fracture, nodata=NODATA)
+
+    out = tmp_path / "patches"
+    rows = run_make_patches(monkeypatch, (bs_path, fr_path), out)
+
+    assert "r0_c0" not in {r["patch_id"] for r in rows}
+    assert len(rows) == SHARED_ROWS * SHARED_COLS - 1
 
 
 def test_mismatched_grids_rejected(
@@ -210,6 +258,87 @@ def test_geographic_split_needs_two_blocks() -> None:
     rows = make_rows(2, 2, 1000.0)  # all within one 500 km block
     with pytest.raises(SystemExit):
         train_unet.split_by_block(rows, 0.2, 500.0, seed=0)
+
+
+BIG_PATCH = 256
+STRIDE = 128  # half the patch size, so neighbouring patches share half their pixels
+
+
+def make_overlapping_rows() -> list[dict[str, str]]:
+    """Index rows for patches cut with stride 128 over a 4 x 2 block area."""
+    return [
+        {
+            "patch_id": f"r{r}_c{c}",
+            "row_px": str(r),
+            "col_px": str(c),
+            "x_m": str(X_LEFT + c * PIXEL_M),
+            "y_m": str(Y_TOP - r * PIXEL_M),
+        }
+        for r in range(0, 4 * BIG_PATCH, STRIDE)
+        for c in range(0, 8 * BIG_PATCH, STRIDE)
+    ]
+
+
+def count_shared(
+    train: list[dict[str, str]], val: list[dict[str, str]], size: int
+) -> int:
+    """Count train/validation pairs whose patches share at least one pixel (brute force)."""
+    return sum(
+        abs(int(t["row_px"]) - int(v["row_px"])) < size
+        and abs(int(t["col_px"]) - int(v["col_px"])) < size
+        for t in train
+        for v in val
+    )
+
+
+def test_overlapping_patches_are_not_shared_across_the_split() -> None:
+    """With stride 128, a block split alone leaks pixels; dropping overlaps fixes it."""
+    block_km = 25.6 * 2  # 512 pixel blocks
+    rows = make_overlapping_rows()
+    train, val, _ = train_unet.split_by_block(rows, 0.5, block_km, seed=0)
+    assert val
+    assert count_shared(train, val, BIG_PATCH) > 0  # the leak the split alone allows
+
+    kept, n_dropped = train_unet.drop_overlapping(train, val, BIG_PATCH)
+    assert n_dropped > 0
+    assert len(kept) == len(train) - n_dropped
+    assert count_shared(kept, val, BIG_PATCH) == 0
+    assert {r["patch_id"] for r in kept} <= {r["patch_id"] for r in train}
+
+
+def test_non_overlapping_patches_lose_nothing() -> None:
+    """When the stride equals the patch size, no training patch is dropped."""
+    rows = [
+        {
+            "patch_id": f"r{r}_c{c}",
+            "row_px": str(r),
+            "col_px": str(c),
+            "x_m": str(X_LEFT + c * PIXEL_M),
+            "y_m": str(Y_TOP - r * PIXEL_M),
+        }
+        for r in range(0, 4 * BIG_PATCH, BIG_PATCH)
+        for c in range(0, 8 * BIG_PATCH, BIG_PATCH)
+    ]
+    train, val, _ = train_unet.split_by_block(rows, 0.5, 51.2, seed=0)
+    kept, n_dropped = train_unet.drop_overlapping(train, val, BIG_PATCH)
+    assert n_dropped == 0
+    assert kept == train
+
+
+def test_patch_size_comes_from_the_index_or_the_saved_patch(tmp_path: Path) -> None:
+    """Older indexes without a patch_size column fall back to the saved patch's shape."""
+    assert (
+        train_unet.patch_size_of([{"patch_id": "p", "patch_size": "64"}], tmp_path)
+        == PATCH
+    )
+    (tmp_path / "patches").mkdir()
+    np.savez(
+        tmp_path / "patches" / "p.npz",
+        image=np.zeros((1, PATCH, PATCH)),
+        label=np.zeros((PATCH, PATCH)),
+        valid=np.ones((PATCH, PATCH), dtype=bool),
+    )
+    assert train_unet.patch_size_of([{"patch_id": "p"}], tmp_path) == PATCH
 
 
 def make_batch(

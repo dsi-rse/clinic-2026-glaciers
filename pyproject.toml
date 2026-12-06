@@ -18,10 +18,8 @@ dependencies = [
   "h5py~=3.12",
   "pillow~=12.0",
   # reproduction/ scripts
-  "rasterio~=1.4",
   "torch~=2.6",
 ]
-
 [dependency-groups]
 dev = [
   "ruff==0.7.2",

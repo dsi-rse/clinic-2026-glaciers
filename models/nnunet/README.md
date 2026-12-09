@@ -298,45 +298,41 @@ The current training configuration is:
 
 ### Submit the Training Job
 
-Run the following commands on the cluster:
+From the repository root, specify the project directory containing
+the nnU-Net datasets and training environment:
 
 ```bash
-cd /net/spaces/clinic/schmidt-ai-science/biomedical-models/nnunet-project
-
-sbatch train_nnunet.sh
+export NNUNET_PROJECT_DIR="/net/spaces/clinic/schmidt-ai-science/biomedical-models/nnunet-project"
 ```
 
-The script automatically activates the existing virtual environment,
-configures the required environment variables, checks GPU availability,
-and runs the following training command:
+The project directory is configurable and can be changed for future
+experiments.
+
+### Resume Training
+
+To resume training from an existing checkpoint, run:
 
 ```bash
-nnUNetv2_train 121 2d 0 -device cuda --c
+sbatch models/nnunet/train_nnunet.sh --c
 ```
 
-### Resume Training or Train from Scratch
+If the existing model has already completed training, submitting
+the job again may not perform additional training.
 
-The `--c` flag allows nnU-Net to continue training from an existing
-checkpoint. The current script is configured to resume training.
+### Train from Scratch
 
-If the existing model has already completed training, submitting the
-script again may not perform additional training.
+To start a new training run, specify a separate results directory
+to avoid overwriting existing shared model checkpoints:
 
-To reproduce the experiment from scratch:
+```bash
+export nnUNet_results="$HOME/nnUNet_results"
+mkdir -p "$nnUNet_results"
 
-1. Create a separate copy of `train_nnunet.sh`.
-2. Update the `nnUNet_results` environment variable inside the copied
-   script to point to a new results directory.
-3. Remove the `--c` flag so that the training command becomes:
+sbatch models/nnunet/train_nnunet.sh
+```
 
-   ```bash
-   nnUNetv2_train 121 2d 0 -device cuda
-   ```
-
-4. Submit the modified script using `sbatch`.
-
-Using a separate results directory prevents the existing shared model
-checkpoints from being overwritten.
+The training script automatically configures the environment
+variables, checks GPU availability, and launches training.
 
 ## 5. Monitor Training
 

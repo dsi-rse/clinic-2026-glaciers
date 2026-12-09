@@ -9,24 +9,34 @@
 
 set -e
 
-cd /net/spaces/clinic/schmidt-ai-science/biomedical-models/nnunet-project
+# Project directory containing the nnUNet data and environment.
+PROJECT_DIR="${NNUNET_PROJECT_DIR:-${SLURM_SUBMIT_DIR:-$PWD}}"
+cd "$PROJECT_DIR"
 
-source .venv/bin/activate
+# Use an active Conda environment or the existing virtual environment.
+if [[ -n "${CONDA_DEFAULT_ENV:-}" && "${CONDA_DEFAULT_ENV}" != "base" ]]; then
+    echo "Using Conda environment: $CONDA_DEFAULT_ENV"
+else
+    source .venv/bin/activate
+fi
 
+# Configure plotting and logging.
 export MPLCONFIGDIR="/tmp/${USER}-mpl-${SLURM_JOB_ID}"
 mkdir -p "$MPLCONFIGDIR"
 export MPLBACKEND=Agg
 export PYTHONUNBUFFERED=1
 
+# Configure nnUNet directories.
 export nnUNet_raw="$PWD/nnUNet_raw"
 export nnUNet_preprocessed="$PWD/nnUNet_preprocessed"
-export nnUNet_results="$PWD/nnUNet_results"
+export nnUNet_results="${nnUNet_results:-$PWD/nnUNet_results}"
+export OMP_NUM_THREADS="${SLURM_CPUS_PER_TASK:-4}"
 
-export OMP_NUM_THREADS=4
-
+# Verify GPU availability.
 echo "Running on $(hostname)"
+echo "Project directory: $PWD"
 nvidia-smi
-
 python -c 'import torch; print("CUDA available:", torch.cuda.is_available())'
 
-nnUNetv2_train 121 2d 0 -device cuda --c
+# Train the model. Pass --c when submitting to resume training.
+nnUNetv2_train 121 2d 0 -device cuda "$@"

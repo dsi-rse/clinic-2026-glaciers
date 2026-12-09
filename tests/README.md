@@ -22,7 +22,6 @@ rows of the table).
 | --- | --- | --- |
 | [`test_run_pipeline.py`](test_run_pipeline.py) | [`scripts/run_pipeline.py`](../scripts/run_pipeline.py): the settings, the run folder name, the options given to each step, and that the pipeline stops with a clear message when a step fails. | Pipeline |
 | [`test_tile_split.py`](test_tile_split.py) | [`src/utils/tile_split.py`](../src/utils/tile_split.py): the checkerboard of blocks, the gap between train and test, the bounding box and the date filter. | Pipeline |
-| [`test_augmentation.py`](test_augmentation.py) | [`src/utils/augmentation.py`](../src/utils/augmentation.py): the image enhancements (no-data pixels and constant tiles). | Augmentation |
 | [`test_enhancement_methods.py`](test_enhancement_methods.py) | [`scripts/enhance.py`](../scripts/enhance.py) through `enhance_frame`: each of the four methods on a small made-up frame gives the same result with several chunks as with one, invalid pixels stay empty and the metadata is kept. Also the high-pass and CLAHE functions and the error for an unknown method. | Augmentation |
 | [`test_assign_tiles.py`](test_assign_tiles.py) | [`labelstudio/assign_tiles.py`](../labelstudio/assign_tiles.py): the same seed gives the same assignment, every tile goes to different people, workloads are balanced, tiers are nested. | Label Studio |
 | [`test_assign_tiles_split_csv.py`](test_assign_tiles_split_csv.py) | The `--split-csv` and `--augmentation` options of `assign_tiles.py`: which tiles are read from the split and from the augmented frames. | Label Studio |
@@ -38,6 +37,6 @@ rows of the table).
 
 ## Not tested yet
 
-`scripts/split_tiles.py` and `scripts/enhance_contrast.py` have no test of their own. They read real frames,
-so we check them by running them (see [`scripts/README.md`](../scripts/README.md)).
-`split_tiles.py` is also run as the second step of the pipeline.
+`scripts/split_tiles.py` has no test of its own. It reads real frames,
+so we check it by running it (see [`scripts/README.md`](../scripts/README.md)).
+It is also run as the second step of the pipeline.

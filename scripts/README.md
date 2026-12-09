@@ -2,7 +2,6 @@
 
 | Script | What it does | Quick start (Docker) |
 | --- | --- | --- |
-| [`enhance_contrast.py`](#enhance_contrastpy) | Makes CLAHE and high-pass versions of NISAR tiles | `make enhance-contrast` |
 | [`run_black_tophat.py`](#run_black_tophatpy) | Applies black top-hat enhancement to selected NISAR tiles for visual comparison | `docker compose run --rm clinic-2026-glaciers python scripts/run_black_tophat.py` |
 | [`enhance.py`](#enhancepy) | Applies black top-hat, unsharp masking, high-pass or CLAHE enhancement to an entire NISAR frame | See instructions below |
 | [`split_tiles.py`](#split_tilespy) | Splits tiles into train and test with a checkerboard | `make split-tiles` |
@@ -16,7 +15,7 @@
 | Slide | Figure | How to make it |
 | --- | --- | --- |
 | Building a fair test set | Two radar images with their tiles kept for training, test or left out (Amery Ice Shelf, July 2026) | `make plot-split-steps ARGS="--region 1989.355 644.7 2218.703 771.01 --tile-size 2048 --block-km 163.84 --gap-km 0 --date-prefix 202607 --stack-ids 062_D_123 041_A_143 --n-stacks 2 --max-dates 1"`. The figure is `4_sample_split.png` in `DATA_DIR/split_steps`. |
-| Enhancing crevasse visibility | Original and enhanced tile | `enhance_contrast.py` (see [its section](#enhance_contrastpy)). |
+| Enhancing crevasse visibility | Original and enhanced image (black top-hat) | `enhance.py --method black-tophat` (see [its section](#enhancepy)). |
 | Our data, Defining the study area | The Amery radar image with the red study-area box | Not scripted yet: it will come with the `bounding_boxes/` folder. |
 
 ## Setup
@@ -25,11 +24,11 @@ You can run the scripts with **Docker + Make** or with **`uv`**.
 
 | | Docker | `uv` |
 | --- | --- | --- |
-| Run a script | `make enhance-contrast` | `make enhance-contrast-local` |
-| Add options | `make enhance-contrast ARGS="--n-tiles 5"` | `make enhance-contrast-local ARGS="--n-tiles 5"` |
+| Run a script | `make split-tiles` | `make split-tiles-local` |
+| Add options | `make split-tiles ARGS="--plot"` | `make split-tiles-local ARGS="--plot"` |
 | See all options | `docker compose run --rm clinic-2026-glaciers python scripts/<script>.py --help` | `uv run python scripts/<script>.py --help` |
 
-(Same pattern for `split-tiles`, `split-tiles-custom`, `split-tiles-pine-island` and `plot-split-steps`, each with a `-local` version.)
+(Same pattern for `split-tiles-custom`, `split-tiles-pine-island` and `plot-split-steps`, each with a `-local` version.)
 
 Amery or Pine Island: the frames of each region are in their own folder inside `DATA_DIR`:
 
@@ -54,84 +53,8 @@ the output to a local folder outside Box. `data/` in the repo is mounted in the 
 ignored by git:
 
 ```bash
-make enhance-contrast ARGS="--output-dir /project/data/test_out --n-frames 1 --n-tiles 1"
+make split-tiles ARGS="--output /project/data/test_out/split.csv"
 ```
-
----
-
-## `enhance_contrast.py`
-
-### What it does
-
-Takes NISAR frames, cuts tiles (4096 x 4096 px, HHHH backscatter in dB, using the Label Studio
-tile server code in `labelstudio/tileserver/tileserver.py`) and applies two enhancements:
-
-| Method | Code | Effect |
-| --- | --- | --- |
-| CLAHE | `utils.augmentation.clahe` | Boosts local contrast. |
-| High-pass | `utils.augmentation.high_pass` | Removes slow, large-scale brightness changes and keeps small features. |
-
-### Run it
-
-Pick **one option for frames** and **one for tiles**:
-
-| | Option | What it does |
-| --- | --- | --- |
-| Frames | `--n-frames N` (default 1) | N random frames. |
-| Frames | `--frames a.h5 b.h5` | Only the frames you list. |
-| Frames | `--all-frames` | Every frame in the image folder. |
-| Tiles | `--n-tiles N` (default 3) | N random tiles in each frame. |
-| Tiles | `--all-tiles` | Every tile with data. Slow, writes many large files. Wins over `--n-tiles`. |
-
-Examples:
-
-```bash
-# Default: 1 random frame, 3 random tiles
-make enhance-contrast
-
-# Your own frames, 5 random tiles each, high-pass sigma 30
-make enhance-contrast ARGS="--frames frame_a.h5 frame_b.h5 --n-tiles 5 --sigma 30"
-
-# Every frame, 2 random tiles each
-make enhance-contrast ARGS="--all-frames --n-tiles 2"
-
-# Every frame, every tile
-make enhance-contrast ARGS="--all-frames --all-tiles"
-```
-
-For `uv`, use `make enhance-contrast-local` (same `ARGS`), or without Make:
-`uv run python scripts/enhance_contrast.py --all-frames --n-tiles 2`.
-
-### Other options
-
-| Option | Default | Meaning |
-| --- | --- | --- |
-| `--clip-limit` | 0.01 | CLAHE contrast limit. Higher is stronger. |
-| `--sigma` | 50 | High-pass blur size in pixels. |
-| `--seed` | 0 | Same seed gives the same random tiles. |
-
-### Where the files are
-
-- **Input:** frames in `DATA_DIR/$LABELSTUDIO_IMAGE_SUBDIR` (see `.env`).
-- **Output:** `DATA_DIR/contrast_enhancement/`
-
-| Path | Content |
-| --- | --- |
-| `clahe/`, `high_pass/` | The processed tile only, full size (4096 x 4096 PNG). |
-| `comparison/` | Input, CLAHE and high-pass side by side, with the parameters in the titles. |
-| `tiles_used.txt` | Which tiles and parameters were used. |
-| `stats_cache/` | What the tile server learned about each frame. |
-
-Every PNG is named `<frame>_r<row>_c<col>.png`.
-
-### Good to know
-
-- The first run on a frame is slow (about 30 s for a 1.4 GB frame) while the display range
-  is computed. Later runs are quick.
-- Box keeps some frames online-only. If reading a frame times out, download it first
-  (right-click in Finder, Make Available Offline), or pass a downloaded frame with `--frames`.
-
----
 
 ---
 
@@ -448,7 +371,7 @@ uv run python scripts/split_tiles.py \
 | `--date-prefix` | all frames | Only use frames whose start date begins with this, e.g. `202607` for July 2026 or `20260723` for one day. |
 | `--include-online-only` | off | Also read frames that Box keeps online-only (skipped and listed by default, because each one has to be downloaded). |
 | `--image-dir` | `DATA_DIR/$LABELSTUDIO_IMAGE_SUBDIR` | Folder with the `.h5` frames (subfolders are searched too). |
-| `--cache-dir` | `DATA_DIR/contrast_enhancement/stats_cache` | Tile server cache. Shared with `enhance_contrast.py`. |
+| `--cache-dir` | `DATA_DIR/contrast_enhancement/stats_cache` | Tile server cache. Shared with `split_tiles.py`. |
 | `--output` | `DATA_DIR/splits/tile_split.csv` | The settings of the run are added to the name, e.g. `tile_split_1024px_blocks_60km_gap_5km_swap.csv` (see Output). |
 
 ### Output
@@ -465,7 +388,7 @@ Use it to know how a CSV was made.
 
 | Column | Meaning |
 | --- | --- |
-| `frame`, `row`, `col` | The tile. `row` and `col` match `enhance_contrast.py` and Label Studio. |
+| `frame`, `row`, `col` | The tile. `row` and `col` match `split_tiles.py` and Label Studio. |
 | `x_m`, `y_m` | Tile center on the map. |
 | `split` | `train`, `test` or `gap`. **Ignore `gap` rows when training.** |
 | `block_x`, `block_y` | The tile's block. |

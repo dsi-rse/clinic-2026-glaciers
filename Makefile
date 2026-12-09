@@ -19,7 +19,7 @@ endif
 
 
 # Build Docker image
-.PHONY: build-only run-interactive run-notebook labelstudio labelstudio-export labelstudio-stop enhance-contrast enhance-contrast-local split-tiles split-tiles-local split-tiles-custom split-tiles-custom-local split-tiles-pine-island split-tiles-pine-island-local plot-split-steps plot-split-steps-local plot-ice-movement plot-ice-movement-local run-pipeline run-pipeline-local
+.PHONY: build-only run-interactive run-notebook labelstudio labelstudio-export labelstudio-stop split-tiles split-tiles-local split-tiles-custom split-tiles-custom-local split-tiles-pine-island split-tiles-pine-island-local plot-split-steps plot-split-steps-local plot-ice-movement plot-ice-movement-local run-pipeline run-pipeline-local
 
 # Build Docker image 
 build-only: 
@@ -49,16 +49,6 @@ labelstudio-export:
 labelstudio-stop:
 	docker compose down labelstudio tileserver
 	@echo "Label Studio stopped. Your annotations are kept; export them with 'make labelstudio-export'."
-
-# Test contrast enhancement (CLAHE, high-pass) on NISAR tiles. See scripts/README.md.
-# Docker (official setup): add script options with ARGS, for example
-#   make enhance-contrast ARGS="--n-tiles 5 --sigma 30"
-enhance-contrast: build-only
-	docker compose run --rm $(project_name) python scripts/enhance_contrast.py $(ARGS)
-
-# Same script with uv, for a local environment (no Docker).
-enhance-contrast-local:
-	uv run python scripts/enhance_contrast.py $(ARGS)
 
 # Split the tiles into train and test with a checkerboard of square blocks, and draw a map
 # for each block size: 10 km tiles (1024 px), then 41 km tiles (4096 px). See scripts/README.md.

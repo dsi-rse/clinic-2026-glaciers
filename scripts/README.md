@@ -9,6 +9,9 @@
 | [`run_pipeline.py`](#run_pipelinepy) | Prepares the tiles for labeling in order: box, split, tiles to label, assignment | `make run-pipeline` |
 | [`plot_ice_movement.py`](#plot_ice_movementpy) | Plots all the dates of one stack to see how the ice moves | `make plot-ice-movement ARGS="--stack-id 077_A_140"` |
 | [`make_mosaic.py`](#make_mosaicpy) | Stitches one month's frames into a GeoTIFF mosaic to check coverage in QGIS | `docker compose run --rm clinic-2026-glaciers python scripts/make_mosaic.py --help` |
+| [`run_black_tophat.py`](#tile-level-enhancement) | Applies black top-hat enhancement to individual tiles | `docker compose run --rm clinic-2026-glaciers python scripts/run_black_tophat.py` |
+| [`run_unsharp_mask.py`](#tile-level-enhancement) | Applies unsharp masking to individual tiles | `docker compose run --rm clinic-2026-glaciers python scripts/run_unsharp_mask.py` |
+| [`enhance.py`](#full-frame-enhancement-enhancepy) | Enhances an entire NISAR HDF5 frame | See instructions below |
 
 ## Figures of the final presentation
 
@@ -299,6 +302,145 @@ The enhancement scripts use the following modules in
   calibrated radar measurements.
 - Enhancement improves feature visibility but does not automatically
   identify or segment crevasses.
+
+---
+## Tile-level enhancement
+
+### What it does
+
+Applies black top-hat enhancement or unsharp masking to individual
+NISAR tiles for visual inspection and comparison.
+
+| Method | Effect |
+| --- | --- |
+| Black top-hat | Enhances thin, dark features such as crevasses. |
+| Unsharp masking | Sharpens local features and edges. |
+
+### Run it
+
+Run from the repository root after completing the setup above.
+
+With Docker:
+
+```bash
+docker compose run --rm clinic-2026-glaciers \
+  python scripts/run_black_tophat.py
+
+docker compose run --rm clinic-2026-glaciers \
+  python scripts/run_unsharp_mask.py
+```
+
+With `uv`:
+
+```bash
+uv run python scripts/run_black_tophat.py
+
+uv run python scripts/run_unsharp_mask.py
+```
+
+These scripts generate tile-level PNG outputs for visual comparison.
+To generate enhanced HDF5 frames for the labeling pipeline, use
+the full-frame enhancement script below.
+
+---
+
+## Full-frame enhancement (`enhance.py`)
+
+### What it does
+
+Applies black top-hat enhancement or unsharp masking to an entire
+NISAR GCOV frequency A HHHH frame.
+
+The frame is processed in chunks with overlapping boundaries to
+reduce memory usage while maintaining consistent filtering across
+chunk boundaries.
+
+The output preserves the original image dimensions, spatial
+coordinates, projection, and invalid pixel locations. The original
+HDF5 file is not modified.
+
+### Run it
+
+With `uv`:
+
+```bash
+# Black top-hat
+uv run python scripts/enhance.py \
+  /path/to/frame.h5 \
+  /path/to/frame_black_tophat.h5 \
+  --method black-tophat
+
+# Unsharp masking
+uv run python scripts/enhance.py \
+  /path/to/frame.h5 \
+  /path/to/frame_unsharp_mask.h5 \
+  --method unsharp
+```
+
+With Docker (`/data` corresponds to `DATA_DIR` in `.env`):
+
+```bash
+# Black top-hat
+docker compose run --rm clinic-2026-glaciers \
+  python scripts/enhance.py \
+  /data/frame.h5 /data/frame_black_tophat.h5 \
+  --method black-tophat
+
+# Unsharp masking
+docker compose run --rm clinic-2026-glaciers \
+  python scripts/enhance.py \
+  /data/frame.h5 /data/frame_unsharp_mask.h5 \
+  --method unsharp
+```
+
+Replace the example paths with the actual frame paths.
+
+### Options
+
+| Option | Default | What it does |
+| --- | --- | --- |
+| `--method` | `black-tophat` | Enhancement method: `black-tophat` or `unsharp`. |
+| `--chunk-size` | 2048 | Pixels per chunk side. Must be a positive multiple of 512. |
+
+### Output filenames
+
+For compatibility with the tile assignment and labeling pipeline,
+save the enhanced frames alongside the original frames using
+the following naming convention:
+
+| Method | Filename |
+| --- | --- |
+| Original | `<name>.h5` |
+| Black top-hat | `<name>_black_tophat.h5` |
+| Unsharp masking | `<name>_unsharp_mask.h5` |
+
+Note that the command-line method is `unsharp`, but the output
+filename must end in `_unsharp_mask.h5`.
+
+### Use enhanced frames in the labeling pipeline
+
+After generating the enhanced copies of the required frames, run:
+
+```bash
+make pipeline-local ARGS="--augmentation black_tophat"
+
+# Or use unsharp masking
+make pipeline-local ARGS="--augmentation unsharp_mask"
+```
+
+For Docker, use `make pipeline` with the same arguments.
+
+The spatial split remains unchanged. See the
+[augmentation instructions](#augmentation) for more details.
+
+### Good to know
+
+- Only the frequency A HHHH backscatter layer is enhanced.
+- Full-frame enhancement may take several minutes and requires
+  additional disk space.
+- Make sure Box files are available offline before processing.
+- Use the exact output filename suffixes expected by the labeling
+  pipeline.
 
 ---
 

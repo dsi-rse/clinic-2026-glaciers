@@ -26,7 +26,58 @@ To achieve this goal, we aim to:
 
 Ultimately, this project aims to provide a scalable approach to glacier crevasse mapping that supports future research on glacier damage and ice shelf stability.
 
-This repository holds the image enhancement, the data preparation pipeline and the labeling setup.
+### Full-frame NISAR enhancement
+
+Use `uv run python scripts/enhance.py INPUT.h5 OUTPUT.h5` to enhance a GCOV
+frequency A HHHH frame. See [the enhancement instructions](scripts/README.md#full-frame-enhancement-enhancepy)
+for setup, filter options, required input datasets, and output limitations.
+
+### Docker
+
+### Docker & Make
+
+We use `docker` and `make` to run our code. The built-in `make` commands are:
+
+* `make build-only`: This will build the image only. It is useful for testing and making changes to the Dockerfile.
+* `make run-notebooks`: This will run a jupyter server which also mounts the current directory into `\program`.
+* `make run-interactive`: This will create a container (with the current directory mounted as `\program`) and loads an interactive session. 
+* `make labelstudio`, `make labelstudio-export`, `make labelstudio-stop`: Start, export from, and stop the Label Studio instance for hand-labeling crevasses in the NISAR images. See [`labelstudio/README.md`](labelstudio/README.md).
+
+The file `Makefile` contains information about about the specific commands that are run using when calling each `make` statement.
+
+### Developing inside a container with VS Code
+
+If you prefer to develop inside a container with VS Code then do the following steps. Note that this works with both regular scripts as well as jupyter notebooks.
+
+1. Open the repository in VS Code
+2. At the bottom right a window may appear that says `Folder contains a Dev Container configuration file...`. If it does, select, `Reopen in Container` and you are done. Otherwise proceed to next step. 
+3. Click the blue or green rectangle in the bottom left of VS code (should say something like `><` or `>< WSL`). Options should appear in the top center of your screen. Select `Reopen in Container`.
+
+
+
+
+
+## Working with This Project
+
+The project is built around two ideas:
+
+- **Inference strategies** — different approaches to solving the problem. You will spend most of your time adding and improving these.
+- **Evaluators** — code that scores how well a strategy did. You may also add or improve these.
+
+The key files are:
+
+| File/Folder | What it's for |
+|---|---|
+| `src/utils/inference_strategies/` | **Add your strategies here** |
+| `src/utils/evaluators/` | Add or improve evaluators here |
+| `src/utils/io.py` | How data is loaded and saved (fill this in for your project) |
+
+---
+
+### How to add an inference strategy
+
+1. Create a new `.py` file in `src/utils/inference_strategies/`. Name it something descriptive, e.g. `my_strategy.py`.
+2. Copy this template into the file and fill in your logic:
 
 ## Team
 

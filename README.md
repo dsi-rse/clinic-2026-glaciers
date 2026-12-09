@@ -47,7 +47,7 @@ The NISAR frames and everything generated from them live in `DATA_DIR` (a shared
 outline in `boundary_box/pine_island/` (about 212 KB, public SCAR coastline, CC BY 4.0) and two figures.
 
 **Source:** NISAR GCOV (geocoded polarimetric covariance) frames, from the NASA-ISRO NISAR mission.
-They are distributed through NASA Earthdata, and a free Earthdata account is needed to download them. We use the `HHHH` layer of frequency A (`science/LSAR/GCOV/grids/frequencyA`),
+They are distributed through NASA Earthdata (see the [NISAR mission page on Earthdata](https://www.earthdata.nasa.gov/data/platforms/space-based-platforms/nisar)), and a free Earthdata account is needed to download them. The [NISAR Data User Guide](https://nisar-docs.asf.alaska.edu/gcov/) describes the GCOV product, and [Finding NISAR data with Earthdata Search](https://nisar-docs.asf.alaska.edu/earthdata-search/) explains how to search for it (search for `NISAR_L2_GCOV`). We use the `HHHH` layer of frequency A (`science/LSAR/GCOV/grids/frequencyA`),
 on the EPSG:3031 grid. Our team downloaded the July 2026 frames of the Amery Ice Shelf and the Pine Island
 frames into the shared Box folder (`nisar_data/nisar_gcov_amery/` and `nisar_data/nisar_gcov_pig/`).
 To work with the data, get access to that Box folder and set `DATA_DIR` in `.env` (see below).
@@ -209,3 +209,11 @@ We worked in weekly steps, each in its own branch, and merged them into `main` t
 - `delivery`: the final cleanup (documentation, tests, style checks, Docker) before submitting.
 
 Tasks were tracked as GitHub issues, and the team met weekly with the mentor to choose the next step.
+
+## References
+
+- NASA Earthdata, [NISAR (NASA-ISRO Synthetic Aperture Radar) mission](https://www.earthdata.nasa.gov/data/platforms/space-based-platforms/nisar): where the NISAR frames come from.
+- NISAR Data User Guide, [Geocoded Polarimetric Covariance (GCOV)](https://nisar-docs.asf.alaska.edu/gcov/) and [Finding NISAR data with Earthdata Search](https://nisar-docs.asf.alaska.edu/earthdata-search/): the product we use and how to download it.
+- Kattenborn, T., Schiefer, F., Frey, J., Feilhauer, H., Mahecha, M. D., and Dormann, C. F. (2022). [Spatially autocorrelated training and validation samples inflate performance assessment of convolutional neural networks](https://doi.org/10.1016/j.ophoto.2022.100018). *ISPRS Open Journal of Photogrammetry and Remote Sensing* 5, 100018. Why we split train and test by blocks.
+- Stock, A. (2025). [Choosing blocks for spatial cross-validation: lessons from a marine remote sensing case study](https://doi.org/10.3389/frsen.2025.1531097). *Frontiers in Remote Sensing* 6, 1531097. How we think about block size.
+- Surawy-Stepney, T., et al. (2023). [Mapping Antarctic crevasses and their evolution with deep learning applied to satellite radar imagery](https://doi.org/10.5194/tc-17-4421-2023). *The Cryosphere* 17, 4421-4445. The method our `reproduction/` experiment follows.

@@ -194,6 +194,18 @@ uv run python scripts/enhance.py \
     /path/to/frame.h5 \
     /path/to/frame_unsharp_mask.h5 \
     --method unsharp
+
+# High-pass
+uv run python scripts/enhance.py \
+    /path/to/frame.h5 \
+    /path/to/frame_high_pass.h5 \
+    --method high-pass
+
+# CLAHE
+uv run python scripts/enhance.py \
+    /path/to/frame.h5 \
+    /path/to/frame_clahe.h5 \
+    --method clahe
 ```
 
 With Docker (`/data` corresponds to `DATA_DIR` in `.env`):
@@ -212,6 +224,20 @@ docker compose run --rm clinic-2026-glaciers \
     /data/frame.h5 \
     /data/frame_unsharp_mask.h5 \
     --method unsharp
+
+# High-pass
+docker compose run --rm clinic-2026-glaciers \
+    python scripts/enhance.py \
+    /data/frame.h5 \
+    /data/frame_high_pass.h5 \
+    --method high-pass
+
+# CLAHE
+docker compose run --rm clinic-2026-glaciers \
+    python scripts/enhance.py \
+    /data/frame.h5 \
+    /data/frame_clahe.h5 \
+    --method clahe
 ```
 
 Replace the example paths with the actual paths to the NISAR frames.
@@ -342,7 +368,7 @@ To generate enhanced HDF5 frames for the labeling pipeline, use
 
 Splits the NISAR tiles into **train** and **test** with a checkerboard of square blocks. The
 test score then reflects new places, not near-copies of the training data. This is spatial
-block cross-validation (Kattenborn et al. 2022; Stock 2025). Code: `src/utils/tile_split.py`.
+block cross-validation ([Kattenborn et al. 2022](https://doi.org/10.1016/j.ophoto.2022.100018); [Stock 2025](https://doi.org/10.3389/frsen.2025.1531097)). Code: `src/utils/tile_split.py`.
 
 **Why split by position?** Our frames overlap a lot (they all cover the same ice). Splitting
 by frame or by tile number would still put the same ground in both train and test.
@@ -455,7 +481,7 @@ Tiles from different frames overlap, so squares in B and C are semi-transparent.
 ### Choosing the block size
 
 - **Try several sizes and compare model scores.** If small blocks score much higher than
-  large ones, they probably still leak. Stock (2025) found block size to be the most
+  large ones, they probably still leak. [Stock (2025)](https://doi.org/10.3389/frsen.2025.1531097) found block size to be the most
   important choice; block shape and assignment matter little.
 - **Blocks must be bigger than a tile plus the gap**, or the script stops. Small blocks lose
   more tiles to the gap:
@@ -807,10 +833,10 @@ make labelstudio
 | `clahe` | `_clahe.h5` |
 | `high_pass` | `_high_pass.h5` |
 
-Note that `enhance.py` currently generates full-frame black top-hat
-and unsharp masking outputs. The pipeline also accepts CLAHE and
-high-pass frames if compatible enhanced HDF5 files have already
-been generated.
+`enhance.py` generates the enhanced frame for all four methods
+(`--method black-tophat`, `unsharp`, `high-pass` or `clahe`), so every
+row of this table can be made with it (see [`enhance.py`](#enhancepy)).
+Give each output the filename suffix shown above.
 
 #### How augmentation works in the pipeline
 

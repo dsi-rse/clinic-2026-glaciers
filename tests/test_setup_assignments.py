@@ -7,6 +7,7 @@ comes from the real assign_tiles.py.
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import re
@@ -24,6 +25,7 @@ import pytest
 
 if TYPE_CHECKING:
     from collections.abc import Iterator
+    from types import ModuleType
 
 PEOPLE = ["Alice", "Bob", "Cara", "Dev"]
 TILE_SIZE = 4096
@@ -247,6 +249,25 @@ def find_labelstudio_dir() -> Path:
     pytest.fail("Could not find labelstudio/setup.sh above the tests folder.")
 
 
+def load_assign_tiles(source: Path) -> ModuleType:
+    """Import labelstudio/assign_tiles.py as a module (it is not in a package).
+
+    Args:
+        source: The labelstudio/ folder.
+
+    Returns:
+        The assign_tiles module.
+    """
+    spec = importlib.util.spec_from_file_location(
+        "assign_tiles", source / "assign_tiles.py"
+    )
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
 def start(server: ThreadingHTTPServer) -> str:
     """Serve in a background thread and return the server's URL."""
     threading.Thread(target=server.serve_forever, daemon=True).start()
@@ -254,7 +275,7 @@ def start(server: ThreadingHTTPServer) -> str:
 
 
 @pytest.fixture
-def rig(tmp_path: Path) -> Iterator[Rig]:
+def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
     """Start the fakes, copy setup.sh somewhere with no .env, and make an assignment."""
     source = find_labelstudio_dir()
     work = tmp_path / "repo" / "labelstudio"
@@ -271,17 +292,16 @@ def rig(tmp_path: Path) -> Iterator[Rig]:
     index = tmp_path / "index.json"
     index.write_text(json.dumps(tiles))
     spec_path = tmp_path / "tile_assignments.json"
-    subprocess.run(  # noqa: S603
+    monkeypatch.setattr(
+        sys,
+        "argv",
         [
-            sys.executable,
-            str(source / "assign_tiles.py"),
+            "assign_tiles.py",
             *["--people", *PEOPLE, "--seed", "42", "--tiers", *TIER_ARGS],
             *["--index-file", str(index), "--out", str(spec_path)],
         ],
-        check=True,
-        capture_output=True,
-        text=True,
     )
+    load_assign_tiles(source).main()
 
     clean = {
         k: v

@@ -37,6 +37,7 @@ Two model experiments, a U-Net reproduction of a published method and an nnU-Net
 | Alexandra Marcos Quispe | Data preparation pipeline, tile assignment, figures, Pine Island bounding box |
 | Sophie Feng | Full-frame image enhancement, biomedical model exploration |
 | Jeanne Patterson | Amery data, randomization and assignments |
+| Bailey (internal mentor) | Labeler; mentoring of the team |
 | Jim Pivarski (mentor) | Starting point of the Label Studio setup and the tile server |
 
 ## Data
@@ -46,9 +47,7 @@ The NISAR frames and everything generated from them live in `DATA_DIR` (a shared
 outline in `boundary_box/pine_island/` (about 212 KB, public SCAR coastline, CC BY 4.0) and two figures.
 
 **Source:** NISAR GCOV (geocoded polarimetric covariance) frames, from the NASA-ISRO NISAR mission.
-They are distributed through NASA Earthdata (<https://search.earthdata.nasa.gov>; the NISAR products are
-archived at the Alaska Satellite Facility, <https://asf.alaska.edu/nisar/>), and a free Earthdata account
-is needed to download them. We use the `HHHH` layer of frequency A (`science/LSAR/GCOV/grids/frequencyA`),
+They are distributed through NASA Earthdata, and a free Earthdata account is needed to download them. We use the `HHHH` layer of frequency A (`science/LSAR/GCOV/grids/frequencyA`),
 on the EPSG:3031 grid. Our team downloaded the July 2026 frames of the Amery Ice Shelf and the Pine Island
 frames into the shared Box folder (`nisar_data/nisar_gcov_amery/` and `nisar_data/nisar_gcov_pig/`).
 To work with the data, get access to that Box folder and set `DATA_DIR` in `.env` (see below).

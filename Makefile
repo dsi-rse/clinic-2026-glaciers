@@ -50,7 +50,8 @@ labelstudio-stop:
 	docker compose down labelstudio tileserver
 	@echo "Label Studio stopped. Your annotations are kept; export them with 'make labelstudio-export'."
 
-# Split the tiles into train and test with a checkerboard of square blocks, and draw a map
+# Early experiment, kept as a record of our process (fixed options, ARGS is ignored; use
+# split-tiles-custom for new work). Block-size comparison on all the frames, with a map
 # for each block size: 10 km tiles (1024 px), then 41 km tiles (4096 px). See scripts/README.md.
 # Docker (official setup)
 split-tiles: build-only
@@ -70,8 +71,9 @@ split-tiles-custom: build-only
 split-tiles-custom-local:
 	uv run python scripts/split_tiles.py $(ARGS)
 
-# Pine Island comparison: the original bounding box, 10 and 20 km tiles (1024 and 2048 px),
-# four block sizes, no gap, with maps. See scripts/README.md.
+# Pine Island experiment, kept as a record of our process (fixed options, ARGS is ignored):
+# the original bounding box, 10 and 20 km tiles (1024 and 2048 px), four block sizes, no gap,
+# with maps. See scripts/README.md.
 PINE_ISLAND_ARGS := --region -1686.068 -362.187 -1561.229 -255.680 --tile-size 1024 2048 --block-km 30.72 40.96 53.33 61.44 --gap-km 0 --plot
 
 split-tiles-pine-island: build-only

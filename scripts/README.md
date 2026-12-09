@@ -29,7 +29,7 @@ You can run the scripts with **Docker + Make** or with **`uv`**.
 | Run the pipeline | `make run-pipeline` | `make run-pipeline-local` |
 | See all options | `docker compose run --rm clinic-2026-glaciers python scripts/<script>.py --help` | `uv run python scripts/<script>.py --help` |
 
-(`plot-split-steps` and `plot-ice-movement` follow the same pattern, each with a `-local` version. `make split-tiles` and `make split-tiles-pine-island` run fixed comparisons and ignore `ARGS`.)
+(`plot-split-steps` and `plot-ice-movement` follow the same pattern, each with a `-local` version. `make split-tiles` and `make split-tiles-pine-island` are early experiments with fixed options that ignore `ARGS`; see the `split_tiles.py` section.)
 
 Amery or Pine Island: the frames of each region are in their own folder inside `DATA_DIR`:
 
@@ -368,19 +368,23 @@ by frame or by tile number would still put the same ground in both train and tes
 ### Run it
 
 ```bash
-# Default: 1024 px tiles (10 km) with 30, 60, 120 km blocks,
-# and 4096 px tiles (41 km) with 100, 150, 200 km blocks, with maps
-make split-tiles
-
-# Your own options
-make split-tiles-custom ARGS="--block-km 60 --swap --gap-km 5 --plot"
-
-# Pine Island comparison: original box, 1024 and 2048 px tiles, 4 block sizes, gap 0 km
-make split-tiles-pine-island
+# Your own options (use this one for new work)
+make split-tiles-custom ARGS="--block-km 163.84 --tile-size 2048 --plot"
 ```
 
-Same with `uv`: add `-local` to the target (`make split-tiles-local`), or
-`uv run python scripts/split_tiles.py --block-km 60 --swap --gap-km 5 --plot`.
+Same with `uv`: use `make split-tiles-custom-local ARGS="..."`, or
+`uv run python scripts/split_tiles.py --block-km 163.84 --tile-size 2048 --plot`.
+
+**Early experiments, kept as a record of our process.** Two more targets run the comparisons we
+made before choosing the Amery box and 2048 px tiles. They have fixed options and ignore `ARGS`:
+
+| Target | What it runs |
+| --- | --- |
+| `make split-tiles` | Block-size comparison on all the frames, with no bounding box: 1024 px tiles (10 km) with 30, 60 and 120 km blocks, and 4096 px tiles (41 km) with 100, 150 and 200 km blocks, with maps. |
+| `make split-tiles-pine-island` | The Pine Island experiment: the original Pine Island box, 1024 and 2048 px tiles, four block sizes (30.72 to 61.44 km), gap 0 km, with maps. |
+
+Each has a `-local` version for `uv`. They are not used by the pipeline, and they show how we
+compared block and tile sizes.
 
 With a bounding box, one run compares several tile sizes and block sizes and writes a
 summary table:

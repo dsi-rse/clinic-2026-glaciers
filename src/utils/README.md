@@ -17,6 +17,7 @@ Scripts import it as `from utils.<module> import ...`.
 | [`inference_strategies/high_pass.py`](inference_strategies/high_pass.py) | High-pass: subtracts a Gaussian blur, which removes the smooth background and keeps local detail. | `enhance.py` |
 | [`inference_strategies/clahe.py`](inference_strategies/clahe.py) | CLAHE: boosts local contrast with a fixed intensity scale, so chunked and whole-frame results agree. | `enhance.py` |
 | [`inference_strategies/nisar_preprocessing.py`](inference_strategies/nisar_preprocessing.py) | Loads one tile of a NISAR HDF5 frame in dB and marks the invalid pixels. | `run_black_tophat.py`, `run_unsharp_mask.py` |
+| [`inference_strategies/notebook_helpers.py`](inference_strategies/notebook_helpers.py) | Shared helpers for locating NISAR frames, preparing tiles, and plotting enhancement comparisons. | `black_tophat_walkthrough.ipynb`, `unsharp_mask_walkthrough.ipynb` |
 | [`inference_strategies/full_frame_enhancement.py`](inference_strategies/full_frame_enhancement.py) | Applies one of the four methods to a whole frame in chunks and writes a new HDF5 file. | `enhance.py` |
 
 ## Tests

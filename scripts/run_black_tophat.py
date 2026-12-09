@@ -50,7 +50,18 @@ def process_tile(
     row: int,
     col: int,
 ) -> None:
-    """Process and save one black top-hat tile."""
+    """Process and save one black top-hat tile.
+
+    Args:
+        file_path: NISAR HDF5 frame that load_nisar_tile can read (frequency A, HHHH layer).
+        row: Tile row index, counted from the top in steps of the tile size. For example,
+            row 4 with a 4096 pixel tile starts at pixel row 16384.
+        col: Tile column index, counted from the left in the same way.
+
+    The tile size is the default of load_nisar_tile (4096 pixels). The filter settings and the
+    output folder come from the constants at the top of this script (see scripts/README.md),
+    and the PNG files are saved there.
+    """
     print(f"Processing tile ({row}, {col})...", flush=True)
 
     # Load NISAR tile and convert valid backscatter values to dB

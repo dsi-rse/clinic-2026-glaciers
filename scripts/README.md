@@ -9,9 +9,7 @@
 | [`run_pipeline.py`](#run_pipelinepy) | Prepares the tiles for labeling in order: box, split, tiles to label, assignment | `make run-pipeline` |
 | [`plot_ice_movement.py`](#plot_ice_movementpy) | Plots all the dates of one stack to see how the ice moves | `make plot-ice-movement ARGS="--stack-id 077_A_140"` |
 | [`make_mosaic.py`](#make_mosaicpy) | Stitches one month's frames into a GeoTIFF mosaic to check coverage in QGIS | `docker compose run --rm clinic-2026-glaciers python scripts/make_mosaic.py --help` |
-| [`run_black_tophat.py`](#tile-level-enhancement) | Applies black top-hat enhancement to individual tiles | `docker compose run --rm clinic-2026-glaciers python scripts/run_black_tophat.py` |
-| [`run_unsharp_mask.py`](#tile-level-enhancement) | Applies unsharp masking to individual tiles | `docker compose run --rm clinic-2026-glaciers python scripts/run_unsharp_mask.py` |
-| [`enhance.py`](#full-frame-enhancement-enhancepy) | Enhances an entire NISAR HDF5 frame | See instructions below |
+| [`run_unsharp_mask.py`](#run_unsharp_maskpy) | Applies unsharp masking to individual tiles | `docker compose run --rm clinic-2026-glaciers python scripts/run_unsharp_mask.py` |
 
 ## Figures of the final presentation
 
@@ -19,7 +17,7 @@
 | --- | --- | --- |
 | Building a fair test set | Two radar images with their tiles kept for training, test or left out (Amery Ice Shelf, July 2026) | `make plot-split-steps ARGS="--region 1989.355 644.7 2218.703 771.01 --tile-size 2048 --block-km 163.84 --gap-km 0 --date-prefix 202607 --stack-ids 062_D_123 041_A_143 --n-stacks 2 --max-dates 1"`. The figure is `4_sample_split.png` in `DATA_DIR/split_steps`. |
 | Enhancing crevasse visibility | Original and enhanced image (black top-hat) | `enhance.py --method black-tophat` (see [its section](#enhancepy)). |
-| Our data, Defining the study area | The Amery radar image with the red study-area box | Not scripted yet: it will come with the `bounding_boxes/` folder. |
+| Our data, Defining the study area | The Amery radar image with the red study-area box | A QGIS screenshot, explained in [`boundary_box/amery/README.md`](../boundary_box/amery/README.md). |
 
 ## Setup
 
@@ -27,11 +25,11 @@ You can run the scripts with **Docker + Make** or with **`uv`**.
 
 | | Docker | `uv` |
 | --- | --- | --- |
-| Run a script | `make split-tiles` | `make split-tiles-local` |
-| Add options | `make split-tiles ARGS="--plot"` | `make split-tiles-local ARGS="--plot"` |
+| Run a script with your options | `make split-tiles-custom ARGS="--block-km 163.84 --plot"` | `make split-tiles-custom-local ARGS="--block-km 163.84 --plot"` |
+| Run the pipeline | `make run-pipeline` | `make run-pipeline-local` |
 | See all options | `docker compose run --rm clinic-2026-glaciers python scripts/<script>.py --help` | `uv run python scripts/<script>.py --help` |
 
-(Same pattern for `split-tiles-custom`, `split-tiles-pine-island` and `plot-split-steps`, each with a `-local` version.)
+(`plot-split-steps` and `plot-ice-movement` follow the same pattern, each with a `-local` version. `make split-tiles` and `make split-tiles-pine-island` run fixed comparisons and ignore `ARGS`.)
 
 Amery or Pine Island: the frames of each region are in their own folder inside `DATA_DIR`:
 
@@ -56,7 +54,7 @@ the output to a local folder outside Box. `data/` in the repo is mounted in the 
 ignored by git:
 
 ```bash
-make split-tiles ARGS="--output /project/data/test_out/split.csv"
+make split-tiles-custom ARGS="--block-km 163.84 --output /project/data/test_out/split.csv"
 ```
 
 ---
@@ -287,6 +285,8 @@ The enhancement scripts use the following modules in
 | --- | --- |
 | `black_tophat.py` | Implements morphological black top-hat enhancement. |
 | `unsharp_mask.py` | Implements unsharp masking. |
+| `high_pass.py` | Removes the smooth background (Gaussian blur) and keeps local detail. |
+| `clahe.py` | Contrast limited adaptive histogram equalization. |
 | `nisar_preprocessing.py` | Loads NISAR tiles and handles backscatter conversion and invalid pixels. |
 | `full_frame_enhancement.py` | Applies enhancement to full HDF5 frames using chunked processing. |
 
@@ -304,17 +304,14 @@ The enhancement scripts use the following modules in
   identify or segment crevasses.
 
 ---
-## Tile-level enhancement
+
+## `run_unsharp_mask.py`
 
 ### What it does
 
-Applies black top-hat enhancement or unsharp masking to individual
-NISAR tiles for visual inspection and comparison.
-
-| Method | Effect |
-| --- | --- |
-| Black top-hat | Enhances thin, dark features such as crevasses. |
-| Unsharp masking | Sharpens local features and edges. |
+Applies unsharp masking to selected NISAR tiles for visual inspection and comparison.
+It works like [`run_black_tophat.py`](#run_black_tophatpy) (same configuration and output layout),
+with unsharp masking instead of black top-hat.
 
 ### Run it
 
@@ -324,123 +321,18 @@ With Docker:
 
 ```bash
 docker compose run --rm clinic-2026-glaciers \
-  python scripts/run_black_tophat.py
-
-docker compose run --rm clinic-2026-glaciers \
   python scripts/run_unsharp_mask.py
 ```
 
 With `uv`:
 
 ```bash
-uv run python scripts/run_black_tophat.py
-
 uv run python scripts/run_unsharp_mask.py
 ```
 
-These scripts generate tile-level PNG outputs for visual comparison.
+This script generates tile-level PNG outputs for visual comparison.
 To generate enhanced HDF5 frames for the labeling pipeline, use
-the full-frame enhancement script below.
-
----
-
-## Full-frame enhancement (`enhance.py`)
-
-### What it does
-
-Applies black top-hat enhancement or unsharp masking to an entire
-NISAR GCOV frequency A HHHH frame.
-
-The frame is processed in chunks with overlapping boundaries to
-reduce memory usage while maintaining consistent filtering across
-chunk boundaries.
-
-The output preserves the original image dimensions, spatial
-coordinates, projection, and invalid pixel locations. The original
-HDF5 file is not modified.
-
-### Run it
-
-With `uv`:
-
-```bash
-# Black top-hat
-uv run python scripts/enhance.py \
-  /path/to/frame.h5 \
-  /path/to/frame_black_tophat.h5 \
-  --method black-tophat
-
-# Unsharp masking
-uv run python scripts/enhance.py \
-  /path/to/frame.h5 \
-  /path/to/frame_unsharp_mask.h5 \
-  --method unsharp
-```
-
-With Docker (`/data` corresponds to `DATA_DIR` in `.env`):
-
-```bash
-# Black top-hat
-docker compose run --rm clinic-2026-glaciers \
-  python scripts/enhance.py \
-  /data/frame.h5 /data/frame_black_tophat.h5 \
-  --method black-tophat
-
-# Unsharp masking
-docker compose run --rm clinic-2026-glaciers \
-  python scripts/enhance.py \
-  /data/frame.h5 /data/frame_unsharp_mask.h5 \
-  --method unsharp
-```
-
-Replace the example paths with the actual frame paths.
-
-### Options
-
-| Option | Default | What it does |
-| --- | --- | --- |
-| `--method` | `black-tophat` | Enhancement method: `black-tophat` or `unsharp`. |
-| `--chunk-size` | 2048 | Pixels per chunk side. Must be a positive multiple of 512. |
-
-### Output filenames
-
-For compatibility with the tile assignment and labeling pipeline,
-save the enhanced frames alongside the original frames using
-the following naming convention:
-
-| Method | Filename |
-| --- | --- |
-| Original | `<name>.h5` |
-| Black top-hat | `<name>_black_tophat.h5` |
-| Unsharp masking | `<name>_unsharp_mask.h5` |
-
-Note that the command-line method is `unsharp`, but the output
-filename must end in `_unsharp_mask.h5`.
-
-### Use enhanced frames in the labeling pipeline
-
-After generating the enhanced copies of the required frames, run:
-
-```bash
-make pipeline-local ARGS="--augmentation black_tophat"
-
-# Or use unsharp masking
-make pipeline-local ARGS="--augmentation unsharp_mask"
-```
-
-For Docker, use `make pipeline` with the same arguments.
-
-The spatial split remains unchanged. See the
-[augmentation instructions](#augmentation) for more details.
-
-### Good to know
-
-- Only the frequency A HHHH backscatter layer is enhanced.
-- Full-frame enhancement may take several minutes and requires
-  additional disk space.
-- Make sure Box files are available offline before processing.
-- Use the exact output filename suffixes expected by the labeling
-  pipeline.
+[`enhance.py`](#enhancepy).
 
 ---
 
@@ -715,8 +607,6 @@ The tiles to label come from a split CSV (`split_tiles.py`) and are given to peo
 4. **Label** with "Label All Tasks": tiles come in the assigned order, and titles end with `[small #n]`.
 
 Full instructions for labelers: `labelstudio/ASSIGNMENTS.md`.
-
-```
 
 ## `make_mosaic.py`
 

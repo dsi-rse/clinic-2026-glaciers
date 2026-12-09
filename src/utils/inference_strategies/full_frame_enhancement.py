@@ -43,7 +43,17 @@ PARAMETERS = {
 
 
 def windows(shape: tuple[int, int], size: int) -> Iterator[tuple[int, int, int, int]]:
-    """Yield row and column bounds for each chunk, including edge chunks."""
+    """Yield row and column bounds for each chunk, including edge chunks.
+
+    Args:
+        shape: Height and width of the image in pixels.
+        size: Pixels per chunk side; a positive integer.
+
+    Yields:
+        (row_start, row_stop, col_start, col_stop) for each chunk, with the stop values
+        exclusive (so they can be used directly in slices). Chunks are listed row by row, and
+        the last chunk in a row or column is smaller when the size does not divide the shape.
+    """
     for y in range(0, shape[0], size):
         for x in range(0, shape[1], size):
             yield y, min(y + size, shape[0]), x, min(x + size, shape[1])
@@ -52,7 +62,18 @@ def windows(shape: tuple[int, int], size: int) -> Iterator[tuple[int, int, int, 
 def read_db(
     grid: h5py.Group, rows: slice, cols: slice
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Read positive, finite, unflagged backscatter and convert it to dB."""
+    """Read positive, finite, unflagged backscatter and convert it to dB.
+
+    Args:
+        grid: The HDF5 group frequencyA of a NISAR frame. It needs the dataset HHHH and, if
+            present, inputDataExceptionMask, where 0 means the pixel is fine.
+        rows: Row slice of the window to read.
+        cols: Column slice of the window to read.
+
+    Returns:
+        The window in dB as float32 (NaN where invalid) and a boolean array of the same shape
+        that is True for valid pixels.
+    """
     values = grid["HHHH"][rows, cols]
     valid = np.isfinite(values) & (values > 0)
     if "inputDataExceptionMask" in grid:
@@ -65,7 +86,18 @@ def read_db(
 def get_percentile_db(
     histogram: np.ndarray, edges: np.ndarray, valid_count: int, percent: float
 ) -> float:
-    """Return the dB value below which the given percent of the valid pixels fall."""
+    """Return the dB value below which the given percent of the valid pixels fall.
+
+    Args:
+        histogram: Number of valid pixels in each dB bin.
+        edges: Bin edges in dB. It has one more value than histogram.
+        valid_count: Total number of valid pixels; it should equal the sum of histogram.
+        percent: Percentile to find, from 0 to 100.
+
+    Returns:
+        The middle of the bin where the cumulative count first reaches the percentile. The
+        precision is one bin width.
+    """
     index = np.searchsorted(np.cumsum(histogram), valid_count * percent / 100)
     return float((edges[index] + edges[index + 1]) / 2)
 

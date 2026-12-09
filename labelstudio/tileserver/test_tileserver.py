@@ -181,6 +181,7 @@ def test_stats_are_cached(frame: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     tileserver._stats_memo.clear()
 
     def rescan(*args: object) -> None:
+        """Stand-in for compute_stats that fails the test if a frame is scanned again."""
         raise AssertionError("rescanned a frame whose stats were cached")
 
     monkeypatch.setattr(tileserver, "compute_stats", rescan)

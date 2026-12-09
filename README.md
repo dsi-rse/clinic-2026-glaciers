@@ -26,58 +26,9 @@ To achieve this goal, we aim to:
 
 Ultimately, this project aims to provide a scalable approach to glacier crevasse mapping that supports future research on glacier damage and ice shelf stability.
 
-### Full-frame NISAR enhancement
-
-Use `uv run python scripts/enhance.py INPUT.h5 OUTPUT.h5` to enhance a GCOV
-frequency A HHHH frame. See [the enhancement instructions](scripts/README.md#full-frame-enhancement-enhancepy)
-for setup, filter options, required input datasets, and output limitations.
-
-### Docker
-
-### Docker & Make
-
-We use `docker` and `make` to run our code. The built-in `make` commands are:
-
-* `make build-only`: This will build the image only. It is useful for testing and making changes to the Dockerfile.
-* `make run-notebooks`: This will run a jupyter server which also mounts the current directory into `\program`.
-* `make run-interactive`: This will create a container (with the current directory mounted as `\program`) and loads an interactive session. 
-* `make labelstudio`, `make labelstudio-export`, `make labelstudio-stop`: Start, export from, and stop the Label Studio instance for hand-labeling crevasses in the NISAR images. See [`labelstudio/README.md`](labelstudio/README.md).
-
-The file `Makefile` contains information about about the specific commands that are run using when calling each `make` statement.
-
-### Developing inside a container with VS Code
-
-If you prefer to develop inside a container with VS Code then do the following steps. Note that this works with both regular scripts as well as jupyter notebooks.
-
-1. Open the repository in VS Code
-2. At the bottom right a window may appear that says `Folder contains a Dev Container configuration file...`. If it does, select, `Reopen in Container` and you are done. Otherwise proceed to next step. 
-3. Click the blue or green rectangle in the bottom left of VS code (should say something like `><` or `>< WSL`). Options should appear in the top center of your screen. Select `Reopen in Container`.
-
-
-
-
-
-## Working with This Project
-
-The project is built around two ideas:
-
-- **Inference strategies** — different approaches to solving the problem. You will spend most of your time adding and improving these.
-- **Evaluators** — code that scores how well a strategy did. You may also add or improve these.
-
-The key files are:
-
-| File/Folder | What it's for |
-|---|---|
-| `src/utils/inference_strategies/` | **Add your strategies here** |
-| `src/utils/evaluators/` | Add or improve evaluators here |
-| `src/utils/io.py` | How data is loaded and saved (fill this in for your project) |
-
----
-
-### How to add an inference strategy
-
-1. Create a new `.py` file in `src/utils/inference_strategies/`. Name it something descriptive, e.g. `my_strategy.py`.
-2. Copy this template into the file and fill in your logic:
+This repository holds the image enhancement, the data preparation pipeline and the labeling setup.
+Two model experiments, a U-Net reproduction of a published method and an nnU-Net test, are in
+`reproduction/` and `models/nnunet/`.
 
 ## Team
 
@@ -86,12 +37,21 @@ The key files are:
 | Alexandra Marcos Quispe | Data preparation pipeline, tile assignment, figures, Pine Island bounding box |
 | Sophie Feng | Full-frame image enhancement, biomedical model exploration |
 | Jeanne Patterson | Amery data, randomization and assignments |
+| Jim Pivarski (mentor) | Starting point of the Label Studio setup and the tile server |
 
 ## Data
 
-All data lives in `DATA_DIR` (a shared Box folder, set in `.env`). No data is committed to git.
+The NISAR frames and everything generated from them live in `DATA_DIR` (a shared Box folder, set in
+`.env`) and are not committed to git. The only data in the repository is small: the Pine Island ice-shelf
+outline in `boundary_box/pine_island/` (about 212 KB, public SCAR coastline, CC BY 4.0) and two figures.
 
-**Source:** NISAR GCOV frames, downloaded from NASA Earthdata
+**Source:** NISAR GCOV (geocoded polarimetric covariance) frames, from the NASA-ISRO NISAR mission.
+They are distributed through NASA Earthdata (<https://search.earthdata.nasa.gov>; the NISAR products are
+archived at the Alaska Satellite Facility, <https://asf.alaska.edu/nisar/>), and a free Earthdata account
+is needed to download them. We use the `HHHH` layer of frequency A (`science/LSAR/GCOV/grids/frequencyA`),
+on the EPSG:3031 grid. Our team downloaded the July 2026 frames of the Amery Ice Shelf and the Pine Island
+frames into the shared Box folder (`nisar_data/nisar_gcov_amery/` and `nisar_data/nisar_gcov_pig/`).
+To work with the data, get access to that Box folder and set `DATA_DIR` in `.env` (see below).
 See [`DataPolicy.md`](DataPolicy.md) for the Clinic rules on data.
 
 **From source to result:**
@@ -101,14 +61,13 @@ See [`DataPolicy.md`](DataPolicy.md) for the Clinic rules on data.
 | 1. Download | NISAR GCOV `.h5` frames of one region, from NASA Earthdata | Source above | `nisar_data/nisar_gcov_amery/`, `nisar_data/nisar_gcov_pig/` |
 | 2. Bounding box | The study area of the Amery Ice Shelf, in km, given to the pipeline as `--region`. It was drawn by eye in QGIS on a mosaic of the July 2026 frames | [`boundary_box/amery/README.md`](boundary_box/amery/README.md) | `1989.355 644.7 2218.703 771.01` (the default of the pipeline) |
 | 3. Enhancement (optional) | A new frame for each method, saved next to the original | [`scripts/README.md`](scripts/README.md#enhancepy) | `<frame>_black_tophat.h5`, `_unsharp_mask.h5`, `_high_pass.h5`, `_clahe.h5` |
-| 4. Split and assignment | Tiles inside the box, checkerboard train/test split, tiles to label given to two people each | [`scripts/README.md`](scripts/README.md#run_pipelinepy) | `pipeline/run_<id>/` |
+| 4. Split and assignment | Tiles inside the box, checkerboard train/test split, tiles to label given to two people each | [`scripts/README.md`](scripts/README.md#run_pipelinepy) | `data/pipeline/run_<id>/` in the repository (ignored by git) |
 | 5. Labeling | Masks drawn in Label Studio | [`labelstudio/README.md`](labelstudio/README.md) | `labels/` (JSON exports) |
 
-Folders the scripts write inside `DATA_DIR`:
+Folders the scripts write inside `DATA_DIR` (the pipeline writes to `data/pipeline/` in the repository instead):
 
 | Folder | What it holds |
 | --- | --- |
-| `pipeline/` | One folder per pipeline run, with the split, the tiles to label and the assignment |
 | `splits/` | CSVs and maps from `split_tiles.py` |
 | `split_steps/` | Step pictures from `plot_split_steps.py` |
 | `stack_plots/` | Ice-movement pictures from `plot_ice_movement.py` |
@@ -144,6 +103,9 @@ below do the same with the usual options:
 Every target for a script has a `-local` version that uses `uv` instead of Docker (for example
 `make run-pipeline-local`), after running `uv sync` once. The options of every script are in
 [`scripts/README.md`](scripts/README.md).
+
+`make run-interactive` opens a shell in the container, and `make run-notebooks` starts a Jupyter server
+there. In both, the repository is mounted at `/project`.
 
 To develop inside the container with VS Code, open the repository and choose `Reopen in Container`
 (it uses `.devcontainer/devcontainer.json`).
@@ -188,6 +150,9 @@ All scripts are documented, with their options and examples, in [`scripts/README
 | [`labelstudio/`](labelstudio/README.md) | Label Studio setup, the tile server and the tile assignment |
 | [`boundary_box/`](boundary_box/README.md) | How the bounding box of the Amery Ice Shelf was obtained (and the Pine Island one, in its own folder) |
 | [`tests/`](tests/README.md) | The tests, and what each one checks |
+| [`notebooks/`](notebooks/README.md) | Two short notebooks that show the black top-hat and unsharp-mask enhancements |
+| [`reproduction/`](reproduction/README.md) | A small-scale reproduction of a published crevasse-mapping U-Net (Surawy-Stepney et al. 2023) |
+| [`models/nnunet/`](models/nnunet/README.md) | An nnU-Net test on a road dataset, run on the Clinic cluster |
 | `docs/` | The Python guidelines of the Clinic |
 
 Files at the top level that are not code:
@@ -219,7 +184,9 @@ Files at the top level that are not code:
 | `shapely`, `geopandas` | Ice-shelf outlines and bounding boxes. |
 | `python-dotenv` | Reads `DATA_DIR` and the other settings from `.env`. |
 | `earthaccess`, `requests`, `tqdm` | Used to search and download the Amery frames from NASA Earthdata while choosing the Amery bounding box. No script in this repository imports them. |
+| `torch` | Trains the U-Net of the reproduction experiment (`reproduction/`). |
 | `pytest`, `coverage`, `ruff`, `pre-commit` (dev) | Tests, coverage, and code style checks. |
+| `jupyterlab`, `ipykernel` (dev) | Run the notebooks in `notebooks/` (`make run-notebooks`). |
 
 ## Code quality
 
@@ -231,3 +198,15 @@ uv run pre-commit install            # once
 uv run pre-commit run --all-files    # check everything
 uv run pytest                        # run the tests
 ```
+
+## Development process
+
+We worked in weekly steps, each in its own branch, and merged them into `main` through pull requests:
+
+- `train_test_split` and `pipeline`: the spatial split and the data preparation pipeline.
+- `randomization-amery`: the random assignment of Amery tiles to labelers.
+- `image-augmentation-clahe-highpass` and the branches of Sophie Feng: the image enhancement methods and the model experiments.
+- `jeannepatterson` and the weekly branches (`jp_week_5` to `jp_week_7`): data and assignment work.
+- `delivery`: the final cleanup (documentation, tests, style checks, Docker) before submitting.
+
+Tasks were tracked as GitHub issues, and the team met weekly with the mentor to choose the next step.

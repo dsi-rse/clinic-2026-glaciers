@@ -18,7 +18,25 @@ def load_nisar_tile(
     col: int,
     tile_size: int = TILE_SIZE,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Load a NISAR tile and convert valid backscatter values to dB."""
+    """Load a NISAR tile and convert valid backscatter values to dB.
+
+    Args:
+        file_path: NISAR HDF5 frame with the HHHH layer of frequency A (and, optionally, its
+            inputDataExceptionMask).
+        row: Tile row index, counted from the top. The tile starts at pixel row row * tile_size.
+        col: Tile column index, counted from the left. The tile starts at pixel column
+            col * tile_size.
+        tile_size: Pixels per tile side; a positive integer. Tiles at the bottom or right
+            edge of the frame are smaller.
+
+    Returns:
+        The tile in dB as float32 (NaN where invalid) and a boolean array of the same shape
+        that is True for valid pixels: positive, finite and not flagged in the exception mask.
+
+    Raises:
+        ValueError: If row or col is negative, tile_size is not positive, or the tile starts
+            outside the image.
+    """
     if row < 0 or col < 0:
         raise ValueError("Tile coordinates must be non-negative.")
 

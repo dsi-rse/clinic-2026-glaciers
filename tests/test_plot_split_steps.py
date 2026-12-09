@@ -128,6 +128,7 @@ def test_the_split_picture_counts_train_test_and_dropped_tiles(
     )
 
     def fake_tile_boxes(frame: Path, tileserver: object, tile_size: int) -> list[dict]:
+        """Stand-in for the tile server: one box in metres for each table row of the frame."""
         tiles = table[table["frame"] == frame.name]
         return [
             {

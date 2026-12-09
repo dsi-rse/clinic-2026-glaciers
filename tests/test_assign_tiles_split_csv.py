@@ -136,6 +136,7 @@ def load_assignment_like_setup_sh(spec: dict, assignee: str, index: list) -> dic
     """
 
     def key(file: str, size: int, row: int, col: int) -> str:
+        """Build the tile key (file|size|row|col) used in the assignment."""
         return f"{file}|{size}|{row}|{col}"
 
     names = [t["name"] for t in spec["tiers"]]

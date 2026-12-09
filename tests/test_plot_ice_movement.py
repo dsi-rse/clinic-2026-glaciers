@@ -100,6 +100,7 @@ def test_the_frames_of_the_stack_are_plotted_oldest_first(
         output: Path,
         zoom_km: float,
     ) -> None:
+        """Stand-in for plot_stack: record what it was asked to draw instead of drawing."""
         drawn.update(stack_id=stack_id, frames=frames, output=output, zoom_km=zoom_km)
 
     monkeypatch.setattr(plot_ice_movement, "load_tileserver", lambda *_: object())

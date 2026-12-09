@@ -51,9 +51,28 @@ def read_index(patch_dir: str | Path) -> list[Row]:
 def split_by_block(
     rows: list[Row], val_frac: float, block_km: float, seed: int
 ) -> tuple[list[Row], list[Row], list[str]]:
-    """Split patches into train and validation sets by geographic block."""
+    """Split patches into train and validation sets by geographic block.
+
+    Patches are grouped into square blocks of block_km kilometres. Whole blocks go to
+    validation, so no block has patches in both sets.
+
+    Args:
+        rows: Rows of the patch index (index.csv). Each needs the map position of the patch
+            in metres, under the keys "x_m" and "y_m".
+        val_frac: Fraction of the blocks used for validation, between 0 and 1. At least
+            one block is always used.
+        block_km: Side of a block in kilometres.
+        seed: Random seed that chooses which blocks go to validation.
+
+    Returns:
+        The training rows, the validation rows and the sorted names of the validation blocks.
+
+    Raises:
+        SystemExit: If the patches fall in a single block.
+    """
 
     def block_key(r: Row) -> str:
+        """Name the square geographic block that holds the patch (from its x_m and y_m)."""
         block_m = block_km * KM_TO_M
         return f"{int(float(r['x_m']) // block_m)}_{int(float(r['y_m']) // block_m)}"
 
@@ -141,7 +160,17 @@ class PatchDataset(Dataset):
 def soft_ce(
     logits: torch.Tensor, y: torch.Tensor, valid: torch.Tensor, class_w: torch.Tensor
 ) -> torch.Tensor:
-    """Cross-entropy against soft targets [1-y, y], ignoring invalid pixels."""
+    """Cross-entropy against soft targets [1-y, y], ignoring invalid pixels.
+
+    Args:
+        logits: Class scores of shape (N, 2, H, W): channel 0 is background, channel 1 crevasse.
+        y: Crevasse score of each pixel, shape (N, H, W), with values from 0 to 1.
+        valid: Shape (N, H, W); 1 for pixels with data and 0 for invalid pixels.
+        class_w: Weights of the two classes, shape (2,).
+
+    Returns:
+        The weighted mean loss over the valid pixels, as a scalar tensor.
+    """
     target = torch.stack([1 - y, y], dim=1)
     ce = F.cross_entropy(logits, target, weight=class_w, reduction="none")  # (N,H,W)
     denom = (valid * (class_w[0] * (1 - y) + class_w[1] * y)).sum().clamp(min=1e-6)
@@ -161,7 +190,20 @@ def evaluate(
     class_w: torch.Tensor,
     thresh: float,
 ) -> dict[str, float]:
-    """Return validation loss, pixel precision/recall/IoU, and mean absolute error."""
+    """Return validation loss, pixel precision/recall/IoU, and mean absolute error.
+
+    Args:
+        model: Network that maps an image batch (N, 1, H, W) to class scores (N, 2, H, W).
+        loader: Yields batches of (image, label, valid) as made by PatchDataset: label and
+            valid have shape (N, H, W).
+        device: Device where the batches are processed.
+        class_w: Class weights for the loss, shape (2,).
+        thresh: Crevasse probability above which a pixel counts as predicted crevasse.
+
+    Returns:
+        A dict with val_loss, precision, recall, iou and mean_abs_err. A ratio with no
+        pixels to divide by is NaN.
+    """
     model.eval()
     loss_sum, n = 0.0, 0
     tp = fp = fn = 0

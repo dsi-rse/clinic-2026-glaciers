@@ -137,6 +137,7 @@ def test_invalid_pixels_restored(
         image: np.ndarray,
         **kwargs: object,
     ) -> None:
+        """Stand-in for the image saver: keep the array of the enhanced picture only."""
         if "enhanced" in str(path):
             captured["image"] = np.asarray(image).copy()
 

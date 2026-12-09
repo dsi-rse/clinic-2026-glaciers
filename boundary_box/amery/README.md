@@ -111,7 +111,11 @@ and divide by 1,000 for `--region`. For the Amery box, QGIS gave:
 
 ## Result
 
+![Amery mosaic and its bounding box](amery_bbox.png)
 | Corner | x (m) | y (m) | Latitude | Longitude |
+
+| Corner | x (m) | y (m) | Latitude | Longitude |
+
 | --- | --- | --- | --- | --- |
 | SW | 1,989,355.26 | 644,699.78 | -70.9242 | 72.0438 |
 | SE | 2,218,702.54 | 644,699.78 | -68.9651 | 73.7974 |
@@ -157,3 +161,4 @@ from them with [`scripts/enhance.py`](../../scripts/enhance.py). See
 | File | What it is |
 | --- | --- |
 | `README.md` | This page. The mosaic and the QGIS project are not stored here: the mosaic can be remade with the commands above. |
+| `amery_bbox.png` | A QGIS screenshot of the mosaic with the bounding box drawn on it. |

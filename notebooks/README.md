@@ -1,7 +1,7 @@
 
 # Notebooks
 
-Two walkthrough notebooks demonstrate how image enhancement methods behave on NISAR tiles. They import the filters from [`src/utils/inference_strategies/`](../src/utils/README.md) rather than implementing the methods separately.
+Two walkthrough notebooks demonstrate how image enhancement methods behave on NISAR tiles. They import the filters from [`src/utils/inference_strategies/`](../src/utils/README.md) rather than implementing the methods separately. Both notebooks also import shared frame lookup, tile preparation, and plotting helpers from [`notebook_helpers.py`](../src/utils/inference_strategies/notebook_helpers.py).
 
 | Notebook | Purpose |
 | --- | --- |

@@ -155,20 +155,56 @@ The environment used for this experiment is:
 | Python | 3.12.3 |
 | nnU-Net | 2.8.1 |
 
-Activate the existing environment:
+### Using the Shared Environment
+
+From the project directory, activate the existing environment:
 
 ```bash
 source .venv/bin/activate
 ```
 
-If the shared environment is unavailable, create a new virtual environment
-in a writable directory and install nnU-Net:
+### Using a Personal Virtual Environment
+
+If the shared environment is unavailable, create a personal virtual
+environment in your home directory:
 
 ```bash
-python3 -m venv .venv
-source .venv/bin/activate
+python3 -m venv "$HOME/nnunet-venv"
+source "$HOME/nnunet-venv/bin/activate"
 pip install nnunetv2==2.8.1
 ```
+
+By default, `train_nnunet.sh` activates the shared virtual environment.
+To use your personal environment, create a copy of the training script
+from the shared project directory:
+
+```bash
+cp train_nnunet.sh "$HOME/train_nnunet.sh"
+```
+
+In your personal copy, replace:
+
+```bash
+source .venv/bin/activate
+```
+
+with:
+
+```bash
+source "$HOME/nnunet-venv/bin/activate"
+```
+
+Submit the modified script from the project directory:
+
+```bash
+sbatch "$HOME/train_nnunet.sh"
+```
+
+Do not modify the original shared training script. The personal copy
+still uses the shared dataset and results directories. Follow the
+checkpoint precautions in Section 4 before submitting a job.
+
+### Environment Variables
 
 Set the environment variables required by nnU-Net from the project
 directory:
@@ -178,6 +214,10 @@ export nnUNet_raw="$PWD/nnUNet_raw"
 export nnUNet_preprocessed="$PWD/nnUNet_preprocessed"
 export nnUNet_results="$PWD/nnUNet_results"
 ```
+
+These variables are automatically configured by the training script.
+They must be set manually when running preprocessing or inference
+commands directly.
 
 ## 3. Data Preprocessing
 

@@ -155,6 +155,20 @@ The environment used for this experiment is:
 | Python | 3.12.3 |
 | nnU-Net | 2.8.1 |
 
+### Dependencies
+
+The `requirements.txt` file in `models/nnunet/` records the pinned
+Python dependencies from the original nnU-Net training environment,
+including nnU-Net v2, PyTorch, image processing libraries, and
+CUDA-related packages.
+
+Install these dependencies when recreating the training environment
+from scratch. Users working with the existing shared virtual
+environment do not need to reinstall them.
+
+The dependencies are intended for a Linux-based NVIDIA GPU
+environment and may not be compatible with macOS or CPU-only machines.
+
 ### Using the Shared Environment
 
 From the project directory, activate the existing environment:
@@ -171,8 +185,9 @@ environment in your home directory:
 ```bash
 python3 -m venv "$HOME/nnunet-venv"
 source "$HOME/nnunet-venv/bin/activate"
-pip install nnunetv2==2.8.1
+pip install -r /path/to/clinic-2026-glaciers/models/nnunet/requirements.txt
 ```
+Replace /path/to/clinic-2026-glaciers with the location of your cloned repository. Use Python 3.12 to match the original training environment.
 
 By default, `train_nnunet.sh` activates the shared virtual environment.
 To use your personal environment, create a copy of the training script
@@ -203,6 +218,22 @@ sbatch "$HOME/train_nnunet.sh"
 Do not modify the original shared training script. The personal copy
 still uses the shared dataset and results directories. Follow the
 checkpoint precautions in Section 4 before submitting a job.
+
+### Using Conda
+
+Alternatively, users can recreate the training environment using
+the provided `environment.yml` and `requirements.txt` files.
+
+From the repository root:
+
+```bash
+cd models/nnunet
+conda env create -f environment.yml
+conda activate nnunet
+```
+
+This configuration targets the Python version and pinned dependencies
+used in the original Linux-based GPU training environment.
 
 ### Environment Variables
 
@@ -267,45 +298,41 @@ The current training configuration is:
 
 ### Submit the Training Job
 
-Run the following commands on the cluster:
+From the repository root, specify the project directory containing
+the nnU-Net datasets and training environment:
 
 ```bash
-cd /net/spaces/clinic/schmidt-ai-science/biomedical-models/nnunet-project
-
-sbatch train_nnunet.sh
+export NNUNET_PROJECT_DIR="/net/spaces/clinic/schmidt-ai-science/biomedical-models/nnunet-project"
 ```
 
-The script automatically activates the existing virtual environment,
-configures the required environment variables, checks GPU availability,
-and runs the following training command:
+The project directory is configurable and can be changed for future
+experiments.
+
+### Resume Training
+
+To resume training from an existing checkpoint, run:
 
 ```bash
-nnUNetv2_train 121 2d 0 -device cuda --c
+sbatch models/nnunet/train_nnunet.sh --c
 ```
 
-### Resume Training or Train from Scratch
+If the existing model has already completed training, submitting
+the job again may not perform additional training.
 
-The `--c` flag allows nnU-Net to continue training from an existing
-checkpoint. The current script is configured to resume training.
+### Train from Scratch
 
-If the existing model has already completed training, submitting the
-script again may not perform additional training.
+To start a new training run, specify a separate results directory
+to avoid overwriting existing shared model checkpoints:
 
-To reproduce the experiment from scratch:
+```bash
+export nnUNet_results="$HOME/nnUNet_results"
+mkdir -p "$nnUNet_results"
 
-1. Create a separate copy of `train_nnunet.sh`.
-2. Update the `nnUNet_results` environment variable inside the copied
-   script to point to a new results directory.
-3. Remove the `--c` flag so that the training command becomes:
+sbatch models/nnunet/train_nnunet.sh
+```
 
-   ```bash
-   nnUNetv2_train 121 2d 0 -device cuda
-   ```
-
-4. Submit the modified script using `sbatch`.
-
-Using a separate results directory prevents the existing shared model
-checkpoints from being overwritten.
+The training script automatically configures the environment
+variables, checks GPU availability, and launches training.
 
 ## 5. Monitor Training
 

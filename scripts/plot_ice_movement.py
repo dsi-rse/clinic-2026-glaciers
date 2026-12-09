@@ -23,14 +23,18 @@ from utils.stack_plot import find_stack_frames, get_stack_id, plot_stack
 from utils.tile_split import DEFAULT_TILE_SIZE, load_tileserver
 
 DEFAULT_IMAGE_DIR = DATA_DIR / os.environ.get("LABELSTUDIO_IMAGE_SUBDIR", "")
-# Shared with enhance_contrast.py and split_tiles.py
-DEFAULT_CACHE_DIR = DATA_DIR / "contrast_enhancement" / "stats_cache"
+# Shared with split_tiles.py
+DEFAULT_CACHE_DIR = DATA_DIR / "tile_cache"
 DEFAULT_OUTPUT_DIR = DATA_DIR / "stack_plots"
 DEFAULT_ZOOM_KM = 30
 
 
 def parse_args() -> argparse.Namespace:
-    """Read the command line options."""
+    """Read the command line options.
+
+    Returns:
+        The options.
+    """
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument(
         "--stack-id",
@@ -56,7 +60,11 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    """Find the frames of the stack, plot them and save the picture."""
+    """Find the frames of the stack, plot them and save the picture.
+
+    Raises:
+        SystemExit: If the stack has no downloaded frames, or its frames cannot be read.
+    """
     args = parse_args()
     try:
         stack_id = get_stack_id(args.stack_id)

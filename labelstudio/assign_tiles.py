@@ -64,7 +64,14 @@ URL_TIMEOUT_SECONDS = 3600  # the tile server's first scan of a big frame can be
 
 
 def tile_key(tile: Tile) -> str:
-    """Return a string that uniquely identifies a tile."""
+    """Return a string that uniquely identifies a tile.
+
+    Args:
+        tile: A tile, as a dict with file, tile_size, row and col.
+
+    Returns:
+        The key.
+    """
     return f"{tile['file']}|{tile['tile_size']}|{tile['row']}|{tile['col']}"
 
 
@@ -72,13 +79,30 @@ def labelstudio_title(tile: Tile) -> str:
     """Return the task title Label Studio shows for a tile (same text as setup.sh).
 
     Paste it in the Data Manager filter (Title contains ...) to find the tile.
+
+    Args:
+        tile: A tile, as a dict with file, tile_size, row and col.
+
+    Returns:
+        The title.
     """
     granule = tile["file"].rsplit("/", 1)[-1].rsplit(".", 1)[0]
     return f"{granule}  ({tile['tile_size']} px tile, row {tile['row']}, col {tile['col']})"
 
 
 def load_tiles(tileserver: str, index_file: str | None) -> list[Tile]:
-    """Load the tile list from a saved index file or from the tile server, sorted."""
+    """Load the tile list from a saved index file or from the tile server, sorted.
+
+    Args:
+        tileserver: Address of the tile server.
+        index_file: Saved index file, or None.
+
+    Returns:
+        The tiles, sorted.
+
+    Raises:
+        SystemExit: If the tile server cannot be reached.
+    """
     if index_file:
         tiles = json.loads(Path(index_file).read_text())
     else:
@@ -101,6 +125,15 @@ def find_frame_paths(image_dir: str) -> dict[str, str]:
     The tile server (and so setup.sh) names a frame by its path below the image folder, with
     "/" (for example "july/NISAR_...h5"). The split CSV only has the file name, so the
     folder part is added here. Subfolders are searched, like the tile server does.
+
+    Args:
+        image_dir: Folder with the frames.
+
+    Returns:
+        The path below image_dir of each frame file name.
+
+    Raises:
+        SystemExit: If image_dir is not a folder or a frame name is in several folders.
     """
     root = Path(image_dir)
     if not root.is_dir():
@@ -131,6 +164,18 @@ def load_tiles_from_split(
     With an augmentation (for example "black_tophat"), the tiles are read from the augmented
     copy of each frame: NISAR_..._001.h5 becomes NISAR_..._001_black_tophat.h5. The split
     itself is the same, because it was made on the original frames.
+
+    Args:
+        csv_path: Path of the split CSV.
+        tile_size: Tile size in pixels.
+        frame_paths: Path of each frame file name, from find_frame_paths.
+        augmentation: Augmentation method, for example "black_tophat", or None.
+
+    Returns:
+        The train and test tiles.
+
+    Raises:
+        SystemExit: If a frame of the CSV is not in frame_paths.
     """
     tiles = []
     with Path(csv_path).open(newline="") as f:
@@ -156,7 +201,14 @@ def load_tiles_from_split(
 
 
 def default_tier_names(n_tiers: int) -> list[str]:
-    """Return default tier names for the number of tiers."""
+    """Return default tier names for the number of tiers.
+
+    Args:
+        n_tiers: Number of tiers.
+
+    Returns:
+        The names.
+    """
     if n_tiers == 1:
         return ["all"]
     if n_tiers == len(DEFAULT_TIER_NAMES):
@@ -165,7 +217,15 @@ def default_tier_names(n_tiers: int) -> list[str]:
 
 
 def validate_tier_names(names: list[str], n_tiers: int) -> None:
-    """Exit with a message if tier names are the wrong number or not unique."""
+    """Exit with a message if tier names are the wrong number or not unique.
+
+    Args:
+        names: The tier names.
+        n_tiers: Number of tiers.
+
+    Raises:
+        SystemExit: If the number of names is wrong or a name is repeated.
+    """
     if len(names) != n_tiers:
         sys.exit("--tier-names must have the same number of entries as --tiers.")
     repeated = sorted({n for n in names if names.count(n) > 1})
@@ -174,7 +234,18 @@ def validate_tier_names(names: list[str], n_tiers: int) -> None:
 
 
 def parse_tiers(specs: list[str], total: int) -> list[int]:
-    """Turn counts or percentages like ["10%", "40"] into cumulative tile counts."""
+    """Turn counts or percentages like ["10%", "40"] into cumulative tile counts.
+
+    Args:
+        specs: Counts or percentages, for example ["10%", "40"].
+        total: Number of tiles.
+
+    Returns:
+        The cumulative number of tiles of each tier.
+
+    Raises:
+        SystemExit: If a spec is not a count or a percentage, or the sizes are not positive, increasing and within the number of tiles.
+    """
     sizes = []
     for spec in specs:
         try:
@@ -200,7 +271,16 @@ def parse_tiers(specs: list[str], total: int) -> list[int]:
 def spread_order(
     tiles: list[Tile], rng: random.Random, *, stratify: bool = True
 ) -> list[Tile]:
-    """Return all tiles in random order (with stratify, prefixes span all frames)."""
+    """Return all tiles in random order (with stratify, prefixes span all frames).
+
+    Args:
+        tiles: The tiles.
+        rng: Random number generator.
+        stratify: True to spread the tiles across the frames, False for a plain shuffle.
+
+    Returns:
+        The tiles in random order.
+    """
     if not stratify:
         order = tiles[:]
         rng.shuffle(order)
@@ -225,7 +305,21 @@ def assign(
     sizes: list[int],
     rng: random.Random,
 ) -> Assignments:
-    """Give each tile to `copies` different people; tier k = first sizes[k] tiles."""
+    """Give each tile to `copies` different people; tier k = first sizes[k] tiles.
+
+    Args:
+        order: The tiles, in random order.
+        people: Names of the labelers.
+        copies: Number of different people for each tile.
+        sizes: Cumulative size of each tier.
+        rng: Random number generator.
+
+    Returns:
+        For each person, their tiles and the tier of each tile.
+
+    Raises:
+        SystemExit: If there are fewer people than copies.
+    """
     if len(people) < copies:
         sys.exit("Need at least as many people as reviewers per tile.")
     load = dict.fromkeys(people, 0)
@@ -247,13 +341,27 @@ def assign(
 
 
 def check(condition: bool, message: str) -> None:  # noqa: FBT001
-    """Raise AssertionError with a message if a sanity check fails."""
+    """Raise AssertionError with a message if a sanity check fails.
+
+    Args:
+        condition: What must be true.
+        message: Error message.
+
+    Raises:
+        AssertionError: If the condition is false.
+    """
     if not condition:
         raise AssertionError(message)
 
 
 def verify(out: Assignments, copies: int, sizes: list[int]) -> None:
-    """Sanity-check the assignment: reviewers, nesting, tier sizes and balance."""
+    """Sanity-check the assignment: reviewers, nesting, tier sizes and balance.
+
+    Args:
+        out: The assignment.
+        copies: Number of different people for each tile.
+        sizes: Cumulative size of each tier.
+    """
     seen: dict[str, int] = defaultdict(int)
     tier_of: dict[str, int] = {}
     for person, items in out.items():
@@ -283,7 +391,18 @@ def build_spec(
     tile_size: int,
     args: argparse.Namespace,
 ) -> dict[str, Any]:
-    """Build the JSON document that setup.sh reads."""
+    """Build the JSON document that setup.sh reads.
+
+    Args:
+        out: The assignment.
+        tiers: Name and size of each tier.
+        seed: Seed of the random shuffle.
+        tile_size: Tile size in pixels.
+        args: The command line options.
+
+    Returns:
+        The document, ready to save as JSON.
+    """
     names = [t["name"] for t in tiers]
     return {
         "version": 1,
@@ -317,6 +436,12 @@ def write_master_csv(
 
     The tier is the one a tile FIRST appears in. Tiers are cumulative, so the medium
     training set is the small + medium rows, and large is every row.
+
+    Args:
+        out: The assignment.
+        names: Names of the tiers.
+        csv_path: Where to save the CSV.
+        copies: Number of different people for each tile.
     """
     by_tile: dict[str, tuple[Tile, int, list[str]]] = {}
     for person, items in out.items():
@@ -355,6 +480,11 @@ def write_person_csv(out: Assignments, names: list[str], csv_path: Path) -> None
     """Write one row per person and tile, in the order that person labels them.
 
     This has what the master CSV cannot hold: the order is different for every person.
+
+    Args:
+        out: The assignment.
+        names: Names of the tiers.
+        csv_path: Where to save the CSV.
     """
     with csv_path.open("w", newline="") as f:
         w = csv.writer(f)
@@ -387,7 +517,14 @@ def write_person_csv(out: Assignments, names: list[str], csv_path: Path) -> None
 def print_summary(
     order: list[Tile], out: Assignments, names: list[str], sizes: list[int]
 ) -> None:
-    """Print tier sizes, frame coverage, and each person's workload."""
+    """Print tier sizes, frame coverage, and each person's workload.
+
+    Args:
+        order: The tiles, in random order.
+        out: The assignment.
+        names: Names of the tiers.
+        sizes: Cumulative size of each tier.
+    """
     previous = 0
     for name, size in zip(names, sizes):
         frames = {t["file"] for t in order[:size]}
@@ -403,8 +540,15 @@ def print_summary(
         print(f"  {person}: {len(items)} tasks ({per_tier})")
 
 
-def parse_args() -> argparse.Namespace:
-    """Parse the command line."""
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Parse the command line.
+
+    Args:
+        argv: The options to read. None (the default) reads the command line.
+
+    Returns:
+        The options as a namespace.
+    """
     ap = argparse.ArgumentParser(
         description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter
     )
@@ -468,12 +612,16 @@ def parse_args() -> argparse.Namespace:
         help="Plain random shuffle instead of spreading tiers across frames",
     )
     ap.add_argument("--out", default="tile_assignments.json")
-    return ap.parse_args()
+    return ap.parse_args(argv)
 
 
-def main() -> None:
-    """Assign tiles and write the assignment file and master CSV."""
-    args = parse_args()
+def main(argv: list[str] | None = None) -> None:
+    """Assign tiles and write the assignment file and master CSV.
+
+    Args:
+        argv: The command line options. None (the default) reads the command line.
+    """
+    args = parse_args(argv)
 
     if len(set(args.people)) != len(args.people):
         sys.exit("Names in --people must be unique.")

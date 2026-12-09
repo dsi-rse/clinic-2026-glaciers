@@ -378,6 +378,7 @@ def test_loss_uses_class_weights() -> None:
     class_w = torch.tensor([1.0, 3.0])
 
     def cross_entropy(a: float, b: float, target: int) -> float:
+        """Cross-entropy of one pixel from its two class scores a and b and the true class."""
         log_norm = math.log(math.exp(a) + math.exp(b))
         return log_norm - (a, b)[target]
 

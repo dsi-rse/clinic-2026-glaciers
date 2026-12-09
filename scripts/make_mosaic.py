@@ -125,7 +125,20 @@ def block_mean(
     linear: bool,
     exception: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Average factor x factor pixel groups, skipping no-data; dB unless linear."""
+    """Average factor x factor pixel groups, skipping no-data; dB unless linear.
+
+    Args:
+        block: 2D array of linear backscatter. Its height and width should be multiples of
+            factor, because the extra rows and columns would otherwise break the grouping.
+        factor: Pixels per group side; a positive integer.
+        linear: If True, return linear power; otherwise return dB.
+        exception: Optional mask with the same shape as block; pixels where it is not 0 are
+            skipped.
+
+    Returns:
+        A float32 array of shape (rows // factor, cols // factor). A group with too few
+        valid pixels is NaN.
+    """
     rows, cols = block.shape
     with np.errstate(invalid="ignore"):
         valid = np.isfinite(block) & (block > 0)
@@ -162,7 +175,21 @@ def _write_blocks(
 
 
 def decimate_frame(path: Path, out_path: Path, settings: Settings) -> FrameResult:
-    """Write a reduced-resolution, georeferenced GeoTIFF for one frame."""
+    """Write a reduced-resolution, georeferenced GeoTIFF for one frame.
+
+    Args:
+        path: NISAR HDF5 frame. It needs the layer in settings.polarization inside the group
+            for settings.frequency, and 1D xCoordinates and yCoordinates (x increasing, y
+            decreasing) on a regular grid.
+        out_path: GeoTIFF to write. Its folder is created if needed.
+        settings: The layer, the target pixel size in metres, and whether to keep linear power.
+
+    Returns:
+        The date, projection, original pixel spacing and GeoTIFF path of the frame.
+
+    Raises:
+        SystemExit: If the layer is missing or the coordinates are not in the expected order.
+    """
     with h5py.File(path, "r") as h5:
         grid = h5[GRID_GROUP.format(frequency=settings.frequency)]
         if settings.polarization not in grid:
@@ -237,7 +264,21 @@ def reproject_to(src_path: Path, dst_crs: CRS, dst_path: Path) -> Path:
 def build_mosaic(
     tifs: list[Path], out_path: Path, resolution: float, method: str
 ) -> Path:
-    """Merge GeoTIFFs that share a CRS into one mosaic GeoTIFF."""
+    """Merge GeoTIFFs that share a CRS into one mosaic GeoTIFF.
+
+    Args:
+        tifs: Paths of the per-frame GeoTIFFs. The list must not be empty, and all files must
+            use the same coordinate system (the first one sets the mosaic's).
+        out_path: Mosaic GeoTIFF to write.
+        resolution: Pixel size of the mosaic, in the units of the coordinate system.
+        method: What wins where frames overlap: first, last, min or max.
+
+    Returns:
+        The path of the mosaic.
+
+    Raises:
+        SystemExit: If the mosaic would have too many pixels; use a larger resolution.
+    """
     datasets = [rasterio.open(t) for t in tifs]
     try:
         left = min(d.bounds.left for d in datasets)

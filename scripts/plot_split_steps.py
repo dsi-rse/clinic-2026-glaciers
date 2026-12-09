@@ -53,7 +53,7 @@ from utils.tile_split import (
 )
 
 DEFAULT_IMAGE_DIR = DATA_DIR / os.environ.get("LABELSTUDIO_IMAGE_SUBDIR", "")
-DEFAULT_CACHE_DIR = DATA_DIR / "contrast_enhancement" / "stats_cache"
+DEFAULT_CACHE_DIR = DATA_DIR / "tile_cache"
 DEFAULT_OUTPUT_DIR = DATA_DIR / "split_steps"
 METRES_PER_KM = 1000
 SHRINK = (
@@ -69,7 +69,11 @@ STACK_COLORS = [
 
 
 def parse_args() -> argparse.Namespace:
-    """Read the command line options."""
+    """Read the command line options.
+
+    Returns:
+        The options.
+    """
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--image-dir", type=Path, default=DEFAULT_IMAGE_DIR)
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
@@ -106,17 +110,29 @@ def parse_args() -> argparse.Namespace:
 
 
 def set_limits(ax: object, area: object) -> None:
-    """Fit the axes to a shape (in km), with a small margin and the same scale in x and y."""
+    """Fit the axes to a shape (in km), with a small margin and the same scale in x and y.
+
+    Args:
+        ax: Matplotlib axes to set up.
+        area: Shape (shapely) to fit, in km.
+    """
     left, bottom, right, top = area.bounds
     margin = 0.03 * max(right - left, top - bottom)
     ax.set_xlim(left - margin, right + margin)
     ax.set_ylim(bottom - margin, top + margin)
     ax.set_aspect("equal")
-    ax.set_xlabel("x (km, Antarctic polar stereographic)")
+    ax.set_xlabel("x (km)", fontsize=14)
+    ax.set_ylabel("y (km)", fontsize=14)
+    ax.tick_params(labelsize=12)
 
 
 def draw_box(ax: object, region: tuple | None) -> None:
-    """Draw the bounding box as a red outline."""
+    """Draw the bounding box as a red outline.
+
+    Args:
+        ax: Matplotlib axes to draw on.
+        region: Bounding box (x_min, y_min, x_max, y_max in km). If None, nothing is drawn.
+    """
     if region is None:
         return
     x_min, y_min, x_max, y_max = region
@@ -134,7 +150,11 @@ def draw_box(ax: object, region: tuple | None) -> None:
 
 
 def block_handles() -> list:
-    """Legend entries for the train and test blocks."""
+    """Make the legend entries for the train and test blocks.
+
+    Returns:
+        One legend entry per kind of block.
+    """
     return [
         Patch(facecolor=color, alpha=0.6, label=f"{name} blocks")
         for name, color in SPLIT_COLORS.items()
@@ -144,7 +164,14 @@ def block_handles() -> list:
 def plot_study_area(
     all_tiles: object, tile_km: float, region: tuple | None, output: Path
 ) -> None:
-    """Picture 1: the border of the study area, with the bounding box."""
+    """Save picture 1: the border of the study area, with the bounding box.
+
+    Args:
+        all_tiles: Every tile found in the frames, before the bounding box.
+        tile_km: Side of a tile, in km.
+        region: Bounding box (x_min, y_min, x_max, y_max in km), or None.
+        output: Path of the PNG file to write.
+    """
     area = get_region(all_tiles, tile_km)
     fig = Figure(figsize=(8.5, 8.5))
     ax = fig.subplots()
@@ -164,7 +191,15 @@ def plot_study_area(
 def plot_blocks(
     table: object, tile_km: float, block_km: float, region: tuple | None, output: Path
 ) -> None:
-    """Picture 2: the study area left after the box, with the checkerboard of blocks."""
+    """Save picture 2: the study area left after the box, with the checkerboard of blocks.
+
+    Args:
+        table: Tiles after the bounding box, with their split and block columns.
+        tile_km: Side of a tile, in km.
+        block_km: Side of a block, in km.
+        region: Bounding box (x_min, y_min, x_max, y_max in km), or None.
+        output: Path of the PNG file to write.
+    """
     area = get_region(table, tile_km)
     blocks = get_blocks(table, block_km, tile_km * METRES_PER_KM)
     fig = Figure(figsize=(8.5, 8.5))
@@ -183,9 +218,21 @@ def plot_blocks(
 def choose_sample(
     table: object, n_stacks: int, max_dates: int, stack_ids: list[str] | None = None
 ) -> dict[str, list[str]]:
-    """The sample stacks: stack id -> frame names, oldest first.
+    """Choose the sample stacks: stack id -> frame names, oldest first.
 
     Without stack_ids, the stacks with the most frames in the table.
+
+    Args:
+        table: Tiles after the bounding box.
+        n_stacks: How many stacks to choose when stack_ids is not given.
+        max_dates: Most frames kept per stack.
+        stack_ids: Stack ids (or frame names) to use instead of the largest stacks.
+
+    Returns:
+        The frame names of each chosen stack.
+
+    Raises:
+        SystemExit: If a requested stack has no tiles left after the bounding box.
     """
     stacks: dict[str, set[str]] = {}
     for name in table["frame"].unique():
@@ -218,7 +265,16 @@ def plot_sample_tiles(
     region: tuple | None,
     output: Path,
 ) -> None:
-    """Picture 3: the tiles of the sample stacks as outlines, over the blocks."""
+    """Save picture 3: the tiles of the sample stacks as outlines, over the blocks.
+
+    Args:
+        table: Tiles after the bounding box, with their split and block columns.
+        sample: Frame names of each sample stack, from choose_sample.
+        tile_km: Side of a tile, in km.
+        block_km: Side of a block, in km.
+        region: Bounding box (x_min, y_min, x_max, y_max in km), or None.
+        output: Path of the PNG file to write.
+    """
     area = get_region(table, tile_km)
     fig = Figure(figsize=(8.5, 8.5))
     ax = fig.subplots()
@@ -272,23 +328,39 @@ def plot_sample_split(
     region: tuple | None,
     output: Path,
 ) -> None:
-    """Picture 4: the sample tiles with their image, kept whole or dropped.
+    """Save picture 4: the sample tiles with their image, kept whole or dropped.
 
     The edge of a tile is violet (train) or green (test). Dropped tiles are faded and gray.
+    With one date per stack, the stacks are drawn side by side. Otherwise, each stack is a row.
+
+    Args:
+        table: Tiles after the bounding box, with their split and block columns.
+        sample: Frame names of each sample stack, from choose_sample.
+        args: Command line options (image and cache folders, tile size, block size, gap).
+        tile_km: Side of a tile, in km.
+        region: Bounding box (x_min, y_min, x_max, y_max in km), or None.
+        output: Path of the PNG file to write.
     """
     area = get_region(table, tile_km)
     blocks = get_blocks(table, args.block_km, tile_km * METRES_PER_KM)
     tileserver = load_tileserver(args.image_dir, args.cache_dir)
     paths = {path.name: path for path in find_frames(args.image_dir)}
     n_columns = max(len(names) for names in sample.values())
-    fig = Figure(figsize=(6.6 * n_columns, 6.9 * len(sample)))
-    axes = fig.subplots(len(sample), n_columns, squeeze=False)
+    n_rows = len(sample)
+    one_date = n_columns == 1  # one date per stack: put the stacks side by side
+    if one_date:
+        n_rows, n_columns = 1, len(sample)
+    left, bottom, right, top = (area if region is None else box(*region)).bounds
+    panel_width = 8.0
+    panel_height = panel_width * (top - bottom) / (right - left) + 1.2
+    fig = Figure(figsize=(panel_width * n_columns, panel_height * n_rows + 0.8))
+    axes = fig.subplots(n_rows, n_columns, squeeze=False)
     for ax in axes.flat:
         ax.set_visible(False)
 
     for row, (stack_id, names) in enumerate(sample.items()):
         for column, name in enumerate(names):
-            ax = axes[row][column]
+            ax = axes[0][row] if one_date else axes[row][column]
             ax.set_visible(True)
             frame = paths[name]
             stats = tileserver.get_stats(frame)
@@ -342,11 +414,13 @@ def plot_sample_split(
             draw_blocks(ax, blocks, args.block_km, alpha=1, filled=False)
             clip_to_box(ax, region)
             set_limits(ax, area if region is None else box(*region))
-            ax.set_title(
-                f"{stack_id}  ({get_date(name)})\n"
-                f"{counts['train']} train, {counts['test']} test, {counts['gap']} dropped",
-                fontsize=12,
+            panel_title = (
+                f"{counts['train']} train, {counts['test']} test, "
+                f"{counts['gap']} dropped tiles"
             )
+            if axes.size > 1:  # several panels: say which radar image each one is
+                panel_title = f"{stack_id} ({get_date(name)})\n{panel_title}"
+            ax.set_title(panel_title, fontsize=16)
             print(f"  {stack_id} {get_date(name)}: {counts}")
 
     fig.legend(
@@ -359,17 +433,22 @@ def plot_sample_split(
         loc="lower center",
         ncol=4,
         frameon=False,
+        fontsize=14,
     )
     fig.suptitle(
-        f"Sample tiles after the split: {args.block_km:g} km blocks, {args.gap_km:g} km gap",
-        fontsize=15,
+        f"Tiles after the split ({args.block_km:g} km blocks, {args.gap_km:g} km gap)",
+        fontsize=18,
     )
     fig.tight_layout(rect=(0, 0.03, 1, 0.97), h_pad=3)
     fig.savefig(output, dpi=100, bbox_inches="tight")
 
 
 def main() -> None:
-    """Run the split and draw the four pictures."""
+    """Run the split and draw the four pictures.
+
+    Raises:
+        SystemExit: If the bounding box is not valid, or the split cannot be made.
+    """
     args = parse_args()
     region = tuple(args.region) if args.region else None
     if region is not None and not (region[0] < region[2] and region[1] < region[3]):

@@ -41,13 +41,20 @@ from utils.tile_split import (
 )
 
 DEFAULT_IMAGE_DIR = DATA_DIR / os.environ.get("LABELSTUDIO_IMAGE_SUBDIR", "")
-# Shared with enhance_contrast.py, so frames it already read are not read again
-DEFAULT_CACHE_DIR = DATA_DIR / "contrast_enhancement" / "stats_cache"
+# Shared with plot_ice_movement.py, so frames already read are not read again
+DEFAULT_CACHE_DIR = DATA_DIR / "tile_cache"
 DEFAULT_OUTPUT = DATA_DIR / "splits" / "tile_split.csv"
 
 
-def parse_args() -> argparse.Namespace:
-    """Read the command line options."""
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    """Read the command line options.
+
+    Args:
+        argv: The options to read. None (the default) reads the command line.
+
+    Returns:
+        The options as a namespace.
+    """
     parser = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     parser.add_argument("--image-dir", type=Path, default=DEFAULT_IMAGE_DIR)
     parser.add_argument("--cache-dir", type=Path, default=DEFAULT_CACHE_DIR)
@@ -107,7 +114,7 @@ def parse_args() -> argparse.Namespace:
         action="store_true",
         help="Also save a map (PNG) next to each CSV.",
     )
-    return parser.parse_args()
+    return parser.parse_args(argv)
 
 
 def region_tag(region: tuple[float, float, float, float] | None) -> str:
@@ -115,6 +122,12 @@ def region_tag(region: tuple[float, float, float, float] | None) -> str:
 
     The code comes from the coordinates, so another box gives another name. The exact
     coordinates are in the settings file (.json) next to the CSV.
+
+    Args:
+        region: Bounding box in km: (x_min, y_min, x_max, y_max), or None.
+
+    Returns:
+        The name part.
     """
     if region is None:
         return ""
@@ -123,7 +136,16 @@ def region_tag(region: tuple[float, float, float, float] | None) -> str:
 
 
 def gap_swap_tag(gap_km: float, swap: bool, date_prefix: str = "") -> str:
-    """Name part for the gap, the swap and the dates, for example "_gap_5km_swap_date_202607"."""
+    """Name part for the gap, the swap and the dates, for example "_gap_5km_swap_date_202607".
+
+    Args:
+        gap_km: Gap between train and test, in km.
+        swap: True if train and test are swapped.
+        date_prefix: Start of the frame dates, for example "202607" (empty for all).
+
+    Returns:
+        The name part.
+    """
     date = f"_date_{date_prefix}" if date_prefix else ""
     return f"_gap_{gap_km:g}km" + ("_swap" if swap else "") + date
 
@@ -140,6 +162,15 @@ def save_split(
     """Print a summary, save the CSV, the settings (.json) and, if asked, the map.
 
     The CSV, the settings and the map share one name, which holds the settings of the run.
+
+    Args:
+        table: The tiles, with their split column.
+        csv_path: Where to save the CSV.
+        tile_m: Tile width in metres.
+        block_km: Block size in km.
+        plot: True to also save the map.
+        region: Bounding box in km: (x_min, y_min, x_max, y_max), or None.
+        settings: Settings to save in the .json file.
     """
     counts = table["split"].value_counts()
     print(
@@ -182,7 +213,20 @@ def summarize(
     swap: bool,
     found: int,
 ) -> dict:
-    """One row of the summary: how many tiles were found, kept for train and test, dropped."""
+    """One row of the summary: how many tiles were found, kept for train and test, dropped.
+
+    Args:
+        table: The tiles, with their split column.
+        tile_size: Tile size in pixels.
+        tile_m: Tile width in metres.
+        block_km: Block size in km.
+        gap_km: Gap between train and test, in km.
+        swap: True if train and test are swapped.
+        found: Number of tiles found, before the bounding box.
+
+    Returns:
+        The row of the summary.
+    """
     counts = table["split"].value_counts()
     in_region = len(table)
     return {
@@ -201,9 +245,13 @@ def summarize(
     }
 
 
-def main() -> None:
-    """Split the tiles for each tile size and block size, and save the results."""
-    args = parse_args()
+def main(argv: list[str] | None = None) -> None:
+    """Split the tiles for each tile size and block size, and save the results.
+
+    Args:
+        argv: The command line options. None (the default) reads the command line.
+    """
+    args = parse_args(argv)
     # Region (Bounding Box)
     # The bounding box takes kilometres
     # The Antarctic polar stereographic one (EPSG:3031) works in meters.

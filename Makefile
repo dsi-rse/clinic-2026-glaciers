@@ -19,7 +19,7 @@ endif
 
 
 # Build Docker image
-.PHONY: build-only run-interactive run-notebook labelstudio labelstudio-export labelstudio-stop enhance-contrast enhance-contrast-local split-tiles split-tiles-local split-tiles-custom split-tiles-custom-local split-tiles-pine-island split-tiles-pine-island-local plot-split-steps plot-split-steps-local plot-ice-movement plot-ice-movement-local pipeline pipeline-local
+.PHONY: build-only run-interactive run-notebook labelstudio labelstudio-export labelstudio-stop split-tiles split-tiles-local split-tiles-custom split-tiles-custom-local split-tiles-pine-island split-tiles-pine-island-local plot-split-steps plot-split-steps-local plot-ice-movement plot-ice-movement-local run-pipeline run-pipeline-local
 
 # Build Docker image 
 build-only: 
@@ -50,17 +50,8 @@ labelstudio-stop:
 	docker compose down labelstudio tileserver
 	@echo "Label Studio stopped. Your annotations are kept; export them with 'make labelstudio-export'."
 
-# Test contrast enhancement (CLAHE, high-pass) on NISAR tiles. See scripts/README.md.
-# Docker (official setup): add script options with ARGS, for example
-#   make enhance-contrast ARGS="--n-tiles 5 --sigma 30"
-enhance-contrast: build-only
-	docker compose run --rm $(project_name) python scripts/enhance_contrast.py $(ARGS)
-
-# Same script with uv, for a local environment (no Docker).
-enhance-contrast-local:
-	uv run python scripts/enhance_contrast.py $(ARGS)
-
-# Split the tiles into train and test with a checkerboard of square blocks, and draw a map
+# Early experiment, kept as a record of our process (fixed options, ARGS is ignored; use
+# split-tiles-custom for new work). Block-size comparison on all the frames, with a map
 # for each block size: 10 km tiles (1024 px), then 41 km tiles (4096 px). See scripts/README.md.
 # Docker (official setup)
 split-tiles: build-only
@@ -80,8 +71,9 @@ split-tiles-custom: build-only
 split-tiles-custom-local:
 	uv run python scripts/split_tiles.py $(ARGS)
 
-# Pine Island comparison: the original bounding box, 10 and 20 km tiles (1024 and 2048 px),
-# four block sizes, no gap, with maps. See scripts/README.md.
+# Pine Island experiment, kept as a record of our process (fixed options, ARGS is ignored):
+# the original bounding box, 10 and 20 km tiles (1024 and 2048 px), four block sizes, no gap,
+# with maps. See scripts/README.md.
 PINE_ISLAND_ARGS := --region -1686.068 -362.187 -1561.229 -255.680 --tile-size 1024 2048 --block-km 30.72 40.96 53.33 61.44 --gap-km 0 --plot
 
 split-tiles-pine-island: build-only
@@ -113,9 +105,9 @@ plot-ice-movement-local:
 # See scripts/README.md. Label Studio is not part of it: each person loads their own tiles by
 # hand when it finishes (labelstudio/ASSIGNMENTS.md).
 # Set LABELSTUDIO_IMAGE_SUBDIR in .env BEFORE running it; Label Studio must use the same folder.
-#   make pipeline ARGS="--region 1700 620 2200 800 --block-km 122.88"
-pipeline: build-only
+#   make run-pipeline ARGS="--region 1700 620 2200 800 --block-km 122.88"
+run-pipeline: build-only
 	docker compose run --rm $(project_name) python scripts/run_pipeline.py $(ARGS)
 
-pipeline-local:
+run-pipeline-local:
 	uv run python scripts/run_pipeline.py $(ARGS)

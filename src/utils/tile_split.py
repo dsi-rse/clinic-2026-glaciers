@@ -43,6 +43,13 @@ def load_tileserver(image_dir: Path, cache_dir: Path) -> object:
     """Import tileserver.py without changing it.
 
     It reads its folders from environment variables when imported, so we set them first.
+
+    Args:
+        image_dir: Folder with the frames.
+        cache_dir: Folder for the tile cache.
+
+    Returns:
+        The tileserver module.
     """
     os.environ["IMAGE_DIR"] = str(image_dir)
     os.environ["CACHE_DIR"] = str(cache_dir)
@@ -54,7 +61,17 @@ def load_tileserver(image_dir: Path, cache_dir: Path) -> object:
 
 
 def find_frames(image_dir: Path) -> list[Path]:
-    """Return all .h5 frames in image_dir (and its subfolders), sorted by path."""
+    """Return all .h5 frames in image_dir (and its subfolders), sorted by path.
+
+    Args:
+        image_dir: Folder with the frames.
+
+    Returns:
+        The paths of the frames.
+
+    Raises:
+        FileNotFoundError: If there is no .h5 frame in the folder.
+    """
     frames = sorted(
         path for path in image_dir.rglob("*") if path.suffix.lower() in (".h5", ".hdf5")
     )
@@ -65,7 +82,14 @@ def find_frames(image_dir: Path) -> list[Path]:
 
 
 def is_dataless(flags: int) -> bool:
-    """True if these macOS file flags mark the file as online-only."""
+    """True if these macOS file flags mark the file as online-only.
+
+    Args:
+        flags: The macOS file flags.
+
+    Returns:
+        True if the flags mark the file as online-only.
+    """
     return bool(flags & DATALESS_FLAG)
 
 
@@ -73,6 +97,12 @@ def is_online_only(path: Path) -> bool:
     """True if the file is online-only (Box has not downloaded it), so reading it would wait.
 
     Only macOS marks files this way. On other systems every file counts as downloaded.
+
+    Args:
+        path: Path of the file.
+
+    Returns:
+        True if the file is online-only.
     """
     return is_dataless(getattr(path.stat(), "st_flags", 0))
 
@@ -82,7 +112,16 @@ def get_frame_tiles(
 ) -> tuple[list[dict], float]:
     """Find the tiles with data in one frame and where each tile center is on the map.
 
-    Returns the tiles (frame, row, col, x_m, y_m) and the tile width in metres.
+    Args:
+        frame: Path of the frame.
+        tileserver: The tileserver module.
+        tile_size: Tile size in pixels.
+
+    Returns:
+        The tiles (frame, row, col, x_m, y_m) and the tile width in metres.
+
+    Raises:
+        ValueError: If the frame is not in the expected map system (EPSG:3031).
     """
     # The same tiles that Label Studio offers: tiles with enough valid data
     stats = tileserver.get_stats(frame)  # slow the first time, then cached
@@ -118,7 +157,19 @@ def get_frame_tiles(
 def get_all_tiles(
     frames: list[Path], tileserver: object, tile_size: int
 ) -> tuple[pd.DataFrame, float]:
-    """Tiles of every frame in one table, and the tile width in metres."""
+    """Tiles of every frame in one table, and the tile width in metres.
+
+    Args:
+        frames: Paths of the frames.
+        tileserver: The tileserver module.
+        tile_size: Tile size in pixels.
+
+    Returns:
+        The table of tiles and the tile width in metres.
+
+    Raises:
+        ValueError: If the frames have different pixel sizes.
+    """
     all_rows = []
     tile_m = None
     for frame in frames:
@@ -138,6 +189,15 @@ def check_no_leakage(
 
     Two tiles are too close if both their x and y centers are less than
     (tile width + gap) apart: then the squares overlap or are inside the gap.
+
+    Args:
+        tiles: The tiles: one row each, with x_m and y_m (the tile center).
+        labels: "train", "test" or "gap" for each tile.
+        tile_m: Tile width in metres.
+        gap_km: Gap between train and test, in km.
+
+    Raises:
+        ValueError: If a train tile is closer than the gap to a test tile.
     """
     min_distance = tile_m + gap_km * METRES_PER_KM
     train_centers = tiles.loc[labels == "train", ["x_m", "y_m"]].to_numpy()
@@ -156,6 +216,13 @@ def get_tile_corner(tiles: pd.DataFrame, tile_m: float) -> tuple[float, float]:
     """Lower left corner (x, y in metres) of the area covered by the tiles.
 
     Tile positions are centers, so the corner is half a tile below the lowest center.
+
+    Args:
+        tiles: The tiles: one row each, with x_m and y_m (the tile center).
+        tile_m: Tile width in metres.
+
+    Returns:
+        The corner, as (x, y) in metres.
     """
     half = tile_m / 2
     return float(tiles["x_m"].min() - half), float(tiles["y_m"].min() - half)
@@ -164,7 +231,15 @@ def get_tile_corner(tiles: pd.DataFrame, tile_m: float) -> tuple[float, float]:
 def get_grid_start(
     tiles: pd.DataFrame, origin: tuple[float, float] | None
 ) -> tuple[float, float]:
-    """Where the grid of blocks starts (x, y in metres): origin, or the corner of the tiles."""
+    """Where the grid of blocks starts (x, y in metres): origin, or the corner of the tiles.
+
+    Args:
+        tiles: The tiles: one row each, with x_m and y_m (the tile center).
+        origin: (x, y) in metres where the grid starts, or None.
+
+    Returns:
+        The start of the grid, as (x, y) in metres.
+    """
     if origin is not None:
         return origin
     return float(tiles["x_m"].min()), float(tiles["y_m"].min())
@@ -175,9 +250,16 @@ def filter_region(
 ) -> pd.DataFrame:
     """Keep the tiles that lie completely inside a rectangle.
 
-    region_km is (x_min, y_min, x_max, y_max) in km, in the same map system as the tiles.
     Every tile is treated as a full-size square, so a smaller tile on the edge of a frame is
     only kept when a full-size square would fit.
+
+    Args:
+        tiles: The tiles: one row each, with x_m and y_m (the tile center).
+        tile_m: Tile width in metres.
+        region_km: Bounding box in km: (x_min, y_min, x_max, y_max).
+
+    Returns:
+        The tiles inside the box.
     """
     x_min, y_min, x_max, y_max = (value * METRES_PER_KM for value in region_km)
     half = tile_m / 2
@@ -198,10 +280,18 @@ def locate_blocks(
 ) -> pd.DataFrame:
     """Find the block of each tile and the color of that block (train or test).
 
-    The grid of square blocks starts at origin (x, y in metres), or at the lower left corner
-    of the tile centers when origin is None. Returns block_x and block_y (the block's column
-    and row) and block_color ("train" or "test"). Blocks that share an edge always have
-    opposite colors, like a checkerboard.
+    The grid of square blocks starts at origin, or at the lower left corner of the tile
+    centers when origin is None. block_x and block_y are the column and row of the block.
+    Blocks that share an edge always have opposite colors, like a checkerboard.
+
+    Args:
+        tiles: The tiles: one row each, with x_m and y_m (the tile center).
+        block_km: Block size in km.
+        swap: True to swap train and test.
+        origin: (x, y) in metres where the grid starts, or None.
+
+    Returns:
+        The tiles with three more columns: block_x, block_y and block_color ("train" or "test").
     """
     block_m = block_km * METRES_PER_KM
     x_start, y_start = get_grid_start(tiles, origin)
@@ -233,6 +323,20 @@ def assign_blocks(
     is test. A tile belongs to the block that holds its center, whatever frame it comes
     from. Tiles whose center is closer to a block edge than half a tile (plus half of
     gap_km) are dropped ("gap"), so no train tile touches a test tile.
+
+    Args:
+        tiles: The tiles: one row each, with x_m and y_m (the tile center).
+        tile_m: Tile width in metres.
+        block_km: Block size in km.
+        gap_km: Gap between train and test, in km.
+        swap: True to swap train and test.
+        origin: (x, y) in metres where the grid starts, or None.
+
+    Returns:
+        "train", "test" or "gap" for each tile.
+
+    Raises:
+        ValueError: If the block is too small for the tiles and the gap, or if no train or test tile is left.
     """
     block_m = block_km * METRES_PER_KM
     margin = tile_m / 2 + gap_km * METRES_PER_KM / 2
@@ -274,6 +378,12 @@ def is_augmented(frame: Path) -> bool:
 
     The original NISAR names never contain a method name, so any file that does is an
     augmented one (also with an extra part, like ..._black_tophat_r4.h5).
+
+    Args:
+        frame: Path of the file.
+
+    Returns:
+        True if the file is an augmented copy.
     """
     methods = "|".join(AUGMENTATION_METHODS)
     return re.search(rf"_({methods})(_|$)", frame.stem) is not None
@@ -283,7 +393,15 @@ def get_start_date(frame: Path) -> str:
     """Return the start date and time of a NISAR frame, for example "20260723T015731".
 
     The start time is the 12th part of the name: ..._A_20260723T015731_20260723T015807_...
-    Raises a ValueError that names the file if the name does not look like that.
+
+    Args:
+        frame: Path of the frame.
+
+    Returns:
+        The start date and time.
+
+    Raises:
+        ValueError: If the file name does not look like a NISAR frame name.
     """
     parts = frame.name.split("_")
     if len(parts) > START_DATE_PART and re.fullmatch(
@@ -304,6 +422,17 @@ def filter_frames_by_date(
     """Keep the frames whose start date begins with date_prefix (all frames if it is empty).
 
     For example "202607" keeps the frames that start in July 2026.
+
+    Args:
+        frames: Paths of the frames.
+        date_prefix: Start of the frame dates, for example "202607" (empty for all).
+        image_dir: Folder with the frames, used in the error message.
+
+    Returns:
+        The frames of those dates.
+
+    Raises:
+        FileNotFoundError: If no frame starts with the date.
     """
     if not date_prefix:
         return frames
@@ -321,7 +450,7 @@ def load_tiles(
     include_online_only: bool = False,
     date_prefix: str = "",
 ) -> tuple[pd.DataFrame, float]:
-    """Find the tiles of every frame in image_dir. Returns the table and the tile width (m).
+    """Find the tiles of every frame in image_dir.
 
     The table has one row per tile: frame, row, col, x_m and y_m (the tile center).
     Frames that Box keeps online-only are skipped unless include_online_only is True,
@@ -329,6 +458,19 @@ def load_tiles(
     If date_prefix is given (for example "202607"), only the frames whose start date
     begins with it are used. Augmented copies of the frames (..._black_tophat.h5) are never
     used, so the split is the same with or without augmentation.
+
+    Args:
+        image_dir: Folder with the frames.
+        cache_dir: Folder for the tile cache.
+        tile_size: Tile size in pixels.
+        include_online_only: True to also read online-only frames.
+        date_prefix: Start of the frame dates, for example "202607" (empty for all).
+
+    Returns:
+        The table of tiles and the tile width in metres.
+
+    Raises:
+        FileNotFoundError: If there is no usable frame (only augmented frames, none of those dates, or none downloaded).
     """
     tileserver = load_tileserver(image_dir, cache_dir)
     # All frames
@@ -372,6 +514,17 @@ def split_by_blocks(
 
     Unless origin is given, the grid starts at the lower left corner of the tiles, so the
     blocks cover all the tiles that are left (for example after the bounding box).
+
+    Args:
+        tiles: The tiles: one row each, with x_m and y_m (the tile center).
+        tile_m: Tile width in metres.
+        block_km: Block size in km.
+        gap_km: Gap between train and test, in km.
+        swap: True to swap train and test.
+        origin: (x, y) in metres where the grid starts, or None.
+
+    Returns:
+        The tiles with a split column.
     """
     if origin is None:
         origin = get_tile_corner(tiles, tile_m)

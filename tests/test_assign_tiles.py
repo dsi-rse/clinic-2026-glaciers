@@ -118,6 +118,7 @@ def run_assign(
     """Return a function that runs assign_tiles.py main() and loads its JSON output."""
 
     def run(*extra: str, name: str = "assign.json") -> dict[str, Any]:
+        """Run assign_tiles.py with the extra options and return the JSON it wrote."""
         out = tmp_path / name
         argv = ["assign_tiles.py", "--people", *PEOPLE]
         argv += ["--index-file", str(index_file), "--out", str(out), *extra]

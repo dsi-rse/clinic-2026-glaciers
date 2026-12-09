@@ -1,4 +1,4 @@
-#!/usr/bin/env bash
+#!/bin/bash
 # Export the crevasse annotations to $DATA_DIR/labels/.
 #
 # The filename includes your username and a timestamp, so exports from different people (and

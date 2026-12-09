@@ -45,7 +45,17 @@ ZOOM_COLOR = "#d93a39"
 
 
 def get_stack_id(text: str) -> str:
-    """Return the stack id (for example 077_A_140) from a stack id or a full frame name."""
+    """Return the stack id (for example 077_A_140) from a stack id or a full frame name.
+
+    Args:
+        text: A stack id or the name of a frame.
+
+    Returns:
+        The stack id.
+
+    Raises:
+        ValueError: If no stack id can be read from the text.
+    """
     match = NAME_PATTERN.search(text)
     if match is not None:
         _cycle, track, direction, frame = match.groups()
@@ -57,7 +67,17 @@ def get_stack_id(text: str) -> str:
 
 
 def get_cycle(name: str) -> str:
-    """Return the cycle number of a frame name (the pass in time)."""
+    """Return the cycle number of a frame name (the pass in time).
+
+    Args:
+        name: Name of a frame.
+
+    Returns:
+        The cycle number, as text.
+
+    Raises:
+        ValueError: If the name has no cycle.
+    """
     match = NAME_PATTERN.search(name)
     if match is None:
         msg = f"Cannot find the cycle in the name: {name}"
@@ -66,7 +86,17 @@ def get_cycle(name: str) -> str:
 
 
 def get_date(name: str) -> date:
-    """Return the acquisition date of a frame, read from its name."""
+    """Return the acquisition date of a frame, read from its name.
+
+    Args:
+        name: Name of a frame.
+
+    Returns:
+        The acquisition date.
+
+    Raises:
+        ValueError: If the name has no date.
+    """
     match = DATE_PATTERN.search(name)
     if match is None:
         msg = f"Cannot find the date in the name: {name}"
@@ -80,9 +110,16 @@ def find_stack_frames(
 ) -> tuple[list[Path], list[Path]]:
     """Find the frames of one stack, oldest first.
 
-    Returns the frames to use and the online-only frames that were skipped. A frame that Box
-    keeps online-only is skipped unless include_online_only is True, because reading it means
-    waiting for a large download.
+    A frame that Box keeps online-only is skipped unless include_online_only is True, because
+    reading it means waiting for a large download.
+
+    Args:
+        image_dir: Folder with the frames.
+        stack_id: Stack id, or the name of any frame of the stack.
+        include_online_only: If True, keep the frames that are not downloaded.
+
+    Returns:
+        The frames to use and the online-only frames that were skipped.
     """
     in_stack = []
     for frame in find_frames(image_dir):
@@ -101,10 +138,18 @@ def find_stack_frames(
 
 
 def get_tile_boxes(frame: Path, tileserver: object, tile_size: int) -> list[dict]:
-    """Tiles of one frame with their box on the map, in metres.
+    """Get the tiles of one frame with their box on the map, in metres.
 
     Each box has the tile row and col, and left, right, bottom and top. Tiles on the right
     and bottom edges of a frame are smaller than the others.
+
+    Args:
+        frame: Path of the frame.
+        tileserver: Tile server module that reads the frame.
+        tile_size: Side of a tile, in pixels.
+
+    Returns:
+        One dict per tile.
     """
     rows, tile_m = get_frame_tiles(frame, tileserver, tile_size)
     stats = tileserver.get_stats(frame)
@@ -130,7 +175,15 @@ def get_tile_boxes(frame: Path, tileserver: object, tile_size: int) -> list[dict
 
 
 def shrink(gray: np.ndarray, factor: int) -> np.ndarray:
-    """Average blocks of factor x factor pixels, ignoring the pixels with no data (0)."""
+    """Average blocks of factor x factor pixels, ignoring the pixels with no data (0).
+
+    Args:
+        gray: Gray image (uint8), with 0 where there is no data.
+        factor: Side of the blocks to average, in pixels.
+
+    Returns:
+        The smaller image (uint8). Blocks with no data at all stay 0.
+    """
     height = gray.shape[0] // factor * factor
     width = gray.shape[1] // factor * factor
     blocks = gray[:height, :width].reshape(
@@ -150,7 +203,19 @@ def make_canvas(
     bounds: tuple[float, float, float, float],
     cell_m: float,
 ) -> np.ndarray:
-    """Draw the tiles of one frame at their map position on a canvas shared by all dates."""
+    """Draw the tiles of one frame at their map position on a canvas shared by all dates.
+
+    Args:
+        frame: Path of the frame.
+        boxes: Tile boxes of the frame, from get_tile_boxes.
+        tileserver: Tile server module that reads the frame.
+        tile_size: Side of a tile, in pixels.
+        bounds: Map limits of the canvas (left, bottom, right, top), in metres.
+        cell_m: Side of one canvas cell, in metres.
+
+    Returns:
+        The canvas (uint8), with 0 where the frame has no tile.
+    """
     x_min, y_min, x_max, y_max = bounds
     canvas = np.zeros(
         (
@@ -170,7 +235,15 @@ def make_canvas(
 
 
 def find_textured_spot(first: np.ndarray, last: np.ndarray) -> tuple[int, int]:
-    """Row and column (in canvas cells) of the most textured spot covered by both dates."""
+    """Find the most textured spot covered by both dates.
+
+    Args:
+        first: Canvas of the first date.
+        last: Canvas of the last date.
+
+    Returns:
+        Row and column of the spot, in canvas cells.
+    """
     coarse_first = first[::SEARCH_STEP, ::SEARCH_STEP].astype(np.float32)
     covered = (first[::SEARCH_STEP, ::SEARCH_STEP] > 0) & (
         last[::SEARCH_STEP, ::SEARCH_STEP] > 0
@@ -184,7 +257,14 @@ def find_textured_spot(first: np.ndarray, last: np.ndarray) -> tuple[int, int]:
 
 
 def stretch(image: np.ndarray) -> np.ndarray:
-    """Scale an image to 0..1 with the 2nd and 98th percentiles of its valid pixels."""
+    """Scale an image to 0..1 with the 2nd and 98th percentiles of its valid pixels.
+
+    Args:
+        image: Image with 0 where there is no data.
+
+    Returns:
+        The image, scaled to 0..1.
+    """
     valid = image[image > 0]
     low, high = np.percentile(valid, [LOW_PERCENT, HIGH_PERCENT])
     return np.clip((image - low) / max(high - low, 1), 0, 1)
@@ -198,7 +278,16 @@ def plot_stack(
     output: Path,
     zoom_km: float,
 ) -> None:
-    """Save one picture of the stack: a panel per date and a zoomed overlay."""
+    """Save one picture of the stack: a panel per date and a zoomed overlay.
+
+    Args:
+        stack_id: Stack id, used in the title.
+        frames: Frames of the stack, oldest first.
+        tileserver: Tile server module that reads the frames.
+        tile_size: Side of a tile, in pixels.
+        output: Path of the PNG file to write.
+        zoom_km: Side of the zoomed overlay, in km.
+    """
     boxes = [get_tile_boxes(frame, tileserver, tile_size) for frame in frames]
     all_boxes = [box for frame_boxes in boxes for box in frame_boxes]
     bounds = (

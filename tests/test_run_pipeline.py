@@ -96,15 +96,14 @@ def test_a_folder_with_other_settings_is_not_reused(
         run_pipeline.save_settings(tmp_path, other)
 
 
-def test_split_command_uses_the_box_dates_and_run_folder(
+def test_split_options_uses_the_box_dates_and_run_folder(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Step 2 passes the box, the dates and the output folder to split_tiles.py."""
     args = make_args(
         monkeypatch, "--region", "1", "2", "3", "4", "--date-prefix", "202608"
     )
-    command = run_pipeline.split_command(args, tmp_path)
-    assert command[1].endswith("split_tiles.py")
+    command = run_pipeline.split_options(args, tmp_path)
     assert command[command.index("--region") + 1 : command.index("--region") + 5] == [
         "1.0", "2.0", "3.0", "4.0",
     ]  # fmt: skip
@@ -132,15 +131,14 @@ def test_tiles_to_label_do_not_include_the_dropped_ones(tmp_path: Path) -> None:
     assert run_pipeline.count_tiles(split_csv) == {"train": 2, "test": 1, "gap": 1}
 
 
-def test_assign_command_reads_the_split_csv(
+def test_assign_options_reads_the_split_csv(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """Step 4 gives Jeanne's script the split CSV, the tile size, the frames folder and the seed."""
     args = make_args(monkeypatch, "--seed", "7", "--image-dir", str(tmp_path))
-    command = run_pipeline.assign_command(
+    command = run_pipeline.assign_options(
         args, tmp_path / SPLIT_NAME, tmp_path / "a.json"
     )
-    assert command[1].endswith("labelstudio/assign_tiles.py")
     assert command[command.index("--split-csv") + 1] == str(tmp_path / SPLIT_NAME)
     assert command[command.index("--tile-size") + 1] == "2048"
     assert command[command.index("--image-dir") + 1] == str(tmp_path)
@@ -181,14 +179,14 @@ def test_no_augmentation_keeps_the_run_name_and_other_methods_change_it(
     assert len({none, tophat, clahe}) == 3  # noqa: PLR2004
 
 
-def test_assign_command_asks_for_the_augmented_frames(
+def test_assign_options_asks_for_the_augmented_frames(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """With a method, step 4 gets --augmentation. Without one, it does not."""
-    plain = run_pipeline.assign_command(
+    plain = run_pipeline.assign_options(
         make_args(monkeypatch), tmp_path / "s.csv", tmp_path / "a.json"
     )
-    tophat = run_pipeline.assign_command(
+    tophat = run_pipeline.assign_options(
         make_args(monkeypatch, "--augmentation", "black_tophat"),
         tmp_path / "s.csv",
         tmp_path / "a.json",
@@ -235,10 +233,10 @@ def test_a_failed_split_rerun_does_not_reuse_the_old_split(
     """A good run, then a rerun where split_tiles.py exits 0 but writes nothing: it stops."""
     split_runs = []
 
-    def fake_run(command: list[str], env: dict[str, str] | None = None) -> None:
-        """Stand-in for the commands: the splitter writes a CSV, or nothing when it fails."""
-        if command[1].endswith("split_tiles.py"):
-            split_runs.append(command)
+    def fake_run(script: Path, options: list[str]) -> None:
+        """Stand-in for the steps: the splitter writes a CSV, or nothing when it fails."""
+        if script.name == "split_tiles.py":
+            split_runs.append(options)
             if len(split_runs) == 1:
                 write_split_csv(tmp_path / SPLIT_NAME)
         # the assign command is not run: it needs the tile files
@@ -268,7 +266,7 @@ def test_until_split_stops_when_the_splitter_writes_no_csv(
     monkeypatch: pytest.MonkeyPatch, tmp_path: Path
 ) -> None:
     """With --until split, a splitter that exits 0 without a CSV is an error, not 'Done'."""
-    monkeypatch.setattr(run_pipeline, "run", lambda command, env=None: None)
+    monkeypatch.setattr(run_pipeline, "run", lambda script, options: None)
     make_args(
         monkeypatch,
         "--run-dir",

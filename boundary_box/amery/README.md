@@ -112,10 +112,8 @@ and divide by 1,000 for `--region`. For the Amery box, QGIS gave:
 ## Result
 
 ![Amery mosaic and its bounding box](amery_bbox.png)
-| Corner | x (m) | y (m) | Latitude | Longitude |
 
 | Corner | x (m) | y (m) | Latitude | Longitude |
-
 | --- | --- | --- | --- | --- |
 | SW | 1,989,355.26 | 644,699.78 | -70.9242 | 72.0438 |
 | SE | 2,218,702.54 | 644,699.78 | -68.9651 | 73.7974 |

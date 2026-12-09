@@ -1,18 +1,15 @@
-"""Tests for how labelstudio/setup.sh loads tasks when an assignment is configured.
+"""Tests for how labelstudio/load_tasks.py loads tasks when an assignment is configured.
 
-setup.sh is run for real (through bash) against small in-process fakes of the Label
-Studio API and the tile server, so no Docker or network is needed. The assignment file
-comes from the real assign_tiles.py.
+setup.sh runs load_tasks.py. Here load_tasks.main() is called directly against small
+in-process fakes of the Label Studio API and the tile server, so no Docker or network
+is needed. The assignment file comes from the real assign_tiles.py.
 """
 
 from __future__ import annotations
 
 import importlib.util
 import json
-import os
 import re
-import shutil
-import subprocess
 import sys
 import threading
 from dataclasses import dataclass
@@ -40,7 +37,6 @@ N_TILES = sum(TILES_PER_FRAME.values())
 TIER_ARGS = ["8", "20", str(N_TILES)]
 TIER_NAMES = ["small", "medium", "large"]
 PROJECT_ID = 1
-SCRIPT_TIMEOUT_SECONDS = 120
 WRONG_TILE_SIZE = 2048
 PROTECTED_KINDS = 3
 
@@ -51,7 +47,7 @@ TileId = tuple[str, int, int]
 
 
 class FakeLabelStudio:
-    """In-memory stand-in for the parts of the Label Studio API that setup.sh uses."""
+    """In-memory stand-in for the parts of the Label Studio API that load_tasks.py uses."""
 
     def __init__(self) -> None:
         """Start with no project and no tasks."""
@@ -81,7 +77,7 @@ def ls_handler(state: FakeLabelStudio) -> type[BaseHTTPRequestHandler]:
     """Build a request handler that serves the fake Label Studio API."""
 
     class Handler(BaseHTTPRequestHandler):
-        """Serve just the endpoints setup.sh calls."""
+        """Serve just the endpoints load_tasks.py calls."""
 
         def log_message(self, format: str, *args: object) -> None:  # noqa: A002, ARG002
             """Keep test output quiet."""
@@ -189,29 +185,47 @@ def make_tiles() -> list[dict[str, Any]]:
 
 
 @dataclass
-class Rig:
-    """Everything a test needs: fake servers, script copies, and the assignment."""
+class Result:
+    """How a run of load_tasks.main() ended, and what it printed."""
 
-    script: Path
+    returncode: int
+    stdout: str
+    stderr: str
+
+
+@dataclass
+class Rig:
+    """Everything a test needs: fake servers, the loader, and the assignment."""
+
+    load_tasks: ModuleType
     env: dict[str, str]
     ls: FakeLabelStudio
     tiles: list[dict[str, Any]]
     spec_path: Path
+    capsys: pytest.CaptureFixture[str]
 
-    def run(self, **settings: str) -> subprocess.CompletedProcess[str]:
-        """Run setup.sh with LABELSTUDIO_* settings, like `make labelstudio` would."""
-        bash = shutil.which("bash")
-        if bash is None:
-            pytest.skip("bash is not available")
-        env = {**self.env, **settings}
-        return subprocess.run(  # noqa: S603
-            [bash, str(self.script)],
-            env=env,
-            capture_output=True,
-            text=True,
-            timeout=SCRIPT_TIMEOUT_SECONDS,
-            check=False,
-        )
+    def run(self, **settings: str) -> Result:
+        """Run load_tasks.main() with LABELSTUDIO_* settings, as setup.sh would.
+
+        Args:
+            **settings: LABELSTUDIO_* settings to add for this run.
+
+        Returns:
+            The exit code and what was printed. A sys.exit("message") counts as exit
+            code 1 with the message on stderr, as when Python runs the script.
+        """
+        self.capsys.readouterr()  # drop anything printed before this run
+        returncode = 0
+        try:
+            self.load_tasks.main({**self.env, **settings})
+        except SystemExit as exc:
+            if isinstance(exc.code, str):
+                print(exc.code, file=sys.stderr)
+                returncode = 1
+            else:
+                returncode = exc.code or 0
+        out, err = self.capsys.readouterr()
+        return Result(returncode, out, err)
 
     def spec(self) -> dict[str, Any]:
         """Load the assignment file."""
@@ -244,26 +258,26 @@ class Rig:
 def find_labelstudio_dir() -> Path:
     """Find the labelstudio/ folder by walking up from this file."""
     for parent in Path(__file__).resolve().parents:
-        if (parent / "labelstudio" / "setup.sh").is_file():
+        if (parent / "labelstudio" / "load_tasks.py").is_file():
             return parent / "labelstudio"
-    pytest.fail("Could not find labelstudio/setup.sh above the tests folder.")
+    pytest.fail("Could not find labelstudio/load_tasks.py above the tests folder.")
 
 
-def load_assign_tiles(source: Path) -> ModuleType:
-    """Import labelstudio/assign_tiles.py as a module (it is not in a package).
+def load_script(source: Path, name: str) -> ModuleType:
+    """Import a script from labelstudio/ as a module (the folder is not a package).
 
     Args:
         source: The labelstudio/ folder.
+        name: The script's name without .py, e.g. "assign_tiles".
 
     Returns:
-        The assign_tiles module.
+        The imported module.
     """
-    spec = importlib.util.spec_from_file_location(
-        "assign_tiles", source / "assign_tiles.py"
-    )
+    spec = importlib.util.spec_from_file_location(name, source / f"{name}.py")
     assert spec is not None
     assert spec.loader is not None
     module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module  # dataclasses in the script look themselves up here
     spec.loader.exec_module(module)
     return module
 
@@ -275,14 +289,13 @@ def start(server: ThreadingHTTPServer) -> str:
 
 
 @pytest.fixture
-def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
-    """Start the fakes, copy setup.sh somewhere with no .env, and make an assignment."""
+def rig(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    capsys: pytest.CaptureFixture[str],
+) -> Iterator[Rig]:
+    """Start the fakes and make an assignment with the real assign_tiles.py."""
     source = find_labelstudio_dir()
-    work = tmp_path / "repo" / "labelstudio"
-    work.mkdir(parents=True)
-    for name in ("setup.sh", "label_config.xml"):
-        shutil.copy(source / name, work / name)
-
     tiles = make_tiles()
     ls = FakeLabelStudio()
     ls_server = ThreadingHTTPServer(("127.0.0.1", 0), ls_handler(ls))
@@ -301,30 +314,25 @@ def rig(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Iterator[Rig]:
             *["--index-file", str(index), "--out", str(spec_path)],
         ],
     )
-    load_assign_tiles(source).main()
+    load_script(source, "assign_tiles").main()
 
-    clean = {
-        k: v
-        for k, v in os.environ.items()
-        if not k.startswith(("LABELSTUDIO_", "TILESERVER_", "LS_"))
-    }
+    # Only these settings are passed, so nothing from your shell or .env leaks in.
     env = {
-        **clean,
         "LABELSTUDIO_URL": ls_url,
         "TILESERVER_URL": tile_url,
         "LABELSTUDIO_TOKEN": "test-token",
         "LABELSTUDIO_ASSIGNMENTS": str(spec_path),
     }
     try:
-        yield Rig(work / "setup.sh", env, ls, tiles, spec_path)
+        yield Rig(load_script(source, "load_tasks"), env, ls, tiles, spec_path, capsys)
     finally:
         for server in (ls_server, tile_server):
             server.shutdown()
             server.server_close()
 
 
-def assert_ok(result: subprocess.CompletedProcess[str]) -> None:
-    """Fail with the script's output if it did not exit cleanly."""
+def assert_ok(result: Result) -> None:
+    """Fail with the loader's output if it did not exit cleanly."""
     assert result.returncode == 0, result.stdout + result.stderr
 
 
@@ -332,7 +340,7 @@ def assert_ok(result: subprocess.CompletedProcess[str]) -> None:
 
 
 def test_without_an_assignee_every_tile_is_loaded(rig: Rig) -> None:
-    """With no LABELSTUDIO_ASSIGNEE, setup.sh loads all tiles with no extra fields."""
+    """With no LABELSTUDIO_ASSIGNEE, every tile is loaded with no extra fields."""
     assert_ok(rig.run())
     assert len(rig.ls.tasks) == N_TILES
     for task in rig.ls.tasks:
@@ -490,7 +498,7 @@ def test_outdated_tasks_are_refreshed_only_if_untouched(rig: Rig) -> None:
 
 
 def run_expecting_failure(rig: Rig, expected: str, **settings: str) -> None:
-    """Run setup.sh, check it fails with a message, and that no tasks were touched."""
+    """Run the loader, check it fails with a message, and that no tasks were touched."""
     result = rig.run(**settings)
     assert result.returncode != 0
     assert expected in result.stderr

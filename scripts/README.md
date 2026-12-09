@@ -4,7 +4,7 @@
 | --- | --- | --- |
 | [`enhance_contrast.py`](#enhance_contrastpy) | Makes CLAHE and high-pass versions of NISAR tiles | `make enhance-contrast` |
 | [`run_black_tophat.py`](#run_black_tophatpy) | Applies black top-hat enhancement to selected NISAR tiles for visual comparison | `docker compose run --rm clinic-2026-glaciers python scripts/run_black_tophat.py` |
-| [`enhance.py`](#enhancepy) | Applies black top-hat enhancement or unsharp masking to an entire NISAR frame | See instructions below |
+| [`enhance.py`](#enhancepy) | Applies black top-hat, unsharp masking, high-pass or CLAHE enhancement to an entire NISAR frame | See instructions below |
 | [`split_tiles.py`](#split_tilespy) | Splits tiles into train and test with a checkerboard | `make split-tiles` |
 | [`plot_split_steps.py`](#plot_split_stepspy) | Draws the split in four pictures: study area, blocks, sample tiles, tiles after the split | `make plot-split-steps ARGS="--tile-size 1024 --block-km 40.96"` |
 | [`run_pipeline.py`](#run_pipelinepy) | Prepares the tiles for labeling in order: box, split, tiles to label, assignment | `make run-pipeline` |
@@ -235,12 +235,14 @@ Applies image enhancement to an entire NISAR GCOV HDF5 frame.
 Unlike the tile-level scripts, this script generates a new HDF5 file
 that can be used directly in the data preparation and labeling pipeline.
 
-Two enhancement methods are supported:
+Four enhancement methods are supported:
 
 | Method | Effect |
 | --- | --- |
 | Black top-hat | Enhances narrow, dark features such as crevasses. |
 | Unsharp masking | Sharpens local features and edges. |
+| High-pass | Removes the smooth background (Gaussian sigma 50 px) and keeps local detail. |
+| CLAHE | Local contrast equalization (256 px windows, clip limit 0.01). |
 
 The frame is processed in chunks with overlapping boundaries to
 reduce memory usage and maintain consistent filtering across chunk
@@ -296,7 +298,7 @@ Replace the example paths with the actual paths to the NISAR frames.
 | --- | --- | --- |
 | `input` | required | Path to the original NISAR HDF5 file. |
 | `output` | required | Path to the new enhanced HDF5 file. |
-| `--method` | `black-tophat` | Enhancement method: `black-tophat` or `unsharp`. |
+| `--method` | `black-tophat` | Enhancement method: `black-tophat`, `unsharp`, `high-pass` or `clahe`. |
 | `--chunk-size` | 2048 | Pixels per chunk side. Must be a positive multiple of 512. |
 
 Run the script with `--help` for the available options:
@@ -315,12 +317,16 @@ alongside the original frames using the following naming convention:
 | Original | `<name>.h5` |
 | Black top-hat | `<name>_black_tophat.h5` |
 | Unsharp masking | `<name>_unsharp_mask.h5` |
+| High-pass | `<name>_high_pass.h5` |
+| CLAHE | `<name>_clahe.h5` |
 
 Note that the command-line method is `black-tophat`, but the output
 filename must end in `_black_tophat.h5`.
 
-Similarly, the command-line method `unsharp` corresponds to the
-filename suffix `_unsharp_mask.h5`.
+Similarly, `unsharp` corresponds to the suffix `_unsharp_mask.h5`
+and `high-pass` to `_high_pass.h5`.
+
+All four methods give the same result for any `--chunk-size`.
 
 ### Use enhanced frames in the labeling pipeline
 

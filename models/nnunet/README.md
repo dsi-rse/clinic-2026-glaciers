@@ -155,6 +155,20 @@ The environment used for this experiment is:
 | Python | 3.12.3 |
 | nnU-Net | 2.8.1 |
 
+### Dependencies
+
+The `requirements.txt` file in `models/nnunet/` records the pinned
+Python dependencies from the original nnU-Net training environment,
+including nnU-Net v2, PyTorch, image processing libraries, and
+CUDA-related packages.
+
+Install these dependencies when recreating the training environment
+from scratch. Users working with the existing shared virtual
+environment do not need to reinstall them.
+
+The dependencies are intended for a Linux-based NVIDIA GPU
+environment and may not be compatible with macOS or CPU-only machines.
+
 ### Using the Shared Environment
 
 From the project directory, activate the existing environment:
@@ -171,8 +185,9 @@ environment in your home directory:
 ```bash
 python3 -m venv "$HOME/nnunet-venv"
 source "$HOME/nnunet-venv/bin/activate"
-pip install nnunetv2==2.8.1
+pip install -r /path/to/clinic-2026-glaciers/models/nnunet/requirements.txt
 ```
+Replace /path/to/clinic-2026-glaciers with the location of your cloned repository. Use Python 3.12 to match the original training environment.
 
 By default, `train_nnunet.sh` activates the shared virtual environment.
 To use your personal environment, create a copy of the training script

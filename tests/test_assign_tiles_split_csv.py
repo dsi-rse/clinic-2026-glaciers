@@ -7,14 +7,33 @@ import json
 import random
 import sys
 from pathlib import Path
+from types import ModuleType
 
 import pytest
 
-SCRIPT = Path(__file__).resolve().parent.parent / "labelstudio" / "assign_tiles.py"
-spec = importlib.util.spec_from_file_location("assign_tiles", SCRIPT)
-assign_tiles = importlib.util.module_from_spec(spec)
-sys.modules["assign_tiles"] = assign_tiles
-spec.loader.exec_module(assign_tiles)
+LABELSTUDIO_DIR = Path(__file__).resolve().parent.parent / "labelstudio"
+
+
+def import_labelstudio_script(name: str) -> ModuleType:
+    """Import a script from labelstudio/ as a module (the folder is not a package).
+
+    Args:
+        name: The script's name without .py, e.g. "assign_tiles".
+
+    Returns:
+        The imported module.
+    """
+    spec = importlib.util.spec_from_file_location(name, LABELSTUDIO_DIR / f"{name}.py")
+    assert spec is not None
+    assert spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+assign_tiles = import_labelstudio_script("assign_tiles")
+load_tasks = import_labelstudio_script("load_tasks")
 
 PEOPLE = ["Jeanne", "Bailey", "Sophie", "Alexandra"]
 TILE_SIZE = 2048
@@ -128,27 +147,23 @@ def build_spec_for(out: dict) -> dict:
     return assign_tiles.build_spec(out, tiers, seed=7, tile_size=TILE_SIZE, args=args)
 
 
-def load_assignment_like_setup_sh(spec: dict, assignee: str, index: list) -> dict:
-    """The part of labelstudio/setup.sh (PR #26) that reads the JSON, copied from it.
+def load_assignment(
+    spec: dict, assignee: str, index: list, tmp_path: Path
+) -> dict[str, dict]:
+    """One person's tiles, loaded by the real function of load_tasks.py.
 
-    Returns {tile key: assignment} for the tiles of `assignee` that are in the tile
-    server index. Keep this in step with load_assignment() in setup.sh.
+    Args:
+        spec: The assignment document made by assign_tiles.py.
+        assignee: The person whose tiles to load.
+        index: What the tile server's /index lists.
+        tmp_path: A folder where the assignment file can be written.
+
+    Returns:
+        The chosen tiles' assignments, by tile key.
     """
-
-    def key(file: str, size: int, row: int, col: int) -> str:
-        """Build the tile key (file|size|row|col) used in the assignment."""
-        return f"{file}|{size}|{row}|{col}"
-
-    names = [t["name"] for t in spec["tiers"]]
-    assert {t["tile_size"] for t in index} == {spec["tile_size"]}
-    available = {key(t["file"], t["tile_size"], t["row"], t["col"]) for t in index}
-    chosen = {}
-    for a in spec["assignments"][assignee]:
-        assert a["tier"] in names
-        k = key(a["file"], a["tile_size"], a["row"], a["col"])
-        if k in available:
-            chosen[k] = a
-    return chosen
+    path = tmp_path / "assignments.json"
+    path.write_text(json.dumps(spec))
+    return load_tasks.load_assignment(assignee, str(path), "", index)
 
 
 def fake_tile_server_index(frame_paths: list[str]) -> list[dict]:
@@ -160,12 +175,12 @@ def fake_tile_server_index(frame_paths: list[str]) -> list[dict]:
     ]
 
 
-def test_json_works_with_the_setup_script_loader(tiles: list) -> None:
+def test_json_works_with_the_setup_script_loader(tiles: list, tmp_path: Path) -> None:
     """Every assigned tile is found in the tile server index, in order, with tier and order."""
     spec = build_spec_for(make_assignment(tiles, seed=7))
     index = fake_tile_server_index(FRAMES)
     for person in PEOPLE:
-        chosen = load_assignment_like_setup_sh(spec, person, index)
+        chosen = load_assignment(spec, person, index, tmp_path)
         assert len(chosen) == len(spec["assignments"][person])
         assert [a["order"] for a in chosen.values()] == list(range(1, len(chosen) + 1))
     json.dumps(spec)  # the spec can be written as JSON
@@ -186,7 +201,7 @@ def test_frames_in_subfolders_use_the_path_the_tile_server_uses(tmp_path: Path) 
     spec = build_spec_for(make_assignment(tiles, seed=7))
     index = fake_tile_server_index([f"july/{name}" for name in FRAMES])
     for person in PEOPLE:
-        chosen = load_assignment_like_setup_sh(spec, person, index)
+        chosen = load_assignment(spec, person, index, tmp_path)
         assert len(chosen) == len(spec["assignments"][person])
 
 

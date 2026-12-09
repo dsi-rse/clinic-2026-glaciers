@@ -24,7 +24,7 @@ from utils.tile_split import DEFAULT_TILE_SIZE, load_tileserver
 
 DEFAULT_IMAGE_DIR = DATA_DIR / os.environ.get("LABELSTUDIO_IMAGE_SUBDIR", "")
 # Shared with split_tiles.py
-DEFAULT_CACHE_DIR = DATA_DIR / "contrast_enhancement" / "stats_cache"
+DEFAULT_CACHE_DIR = DATA_DIR / "tile_cache"
 DEFAULT_OUTPUT_DIR = DATA_DIR / "stack_plots"
 DEFAULT_ZOOM_KM = 30
 

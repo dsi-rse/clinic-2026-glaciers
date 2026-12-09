@@ -42,7 +42,7 @@ from utils.tile_split import (
 
 DEFAULT_IMAGE_DIR = DATA_DIR / os.environ.get("LABELSTUDIO_IMAGE_SUBDIR", "")
 # Shared with plot_ice_movement.py, so frames already read are not read again
-DEFAULT_CACHE_DIR = DATA_DIR / "contrast_enhancement" / "stats_cache"
+DEFAULT_CACHE_DIR = DATA_DIR / "tile_cache"
 DEFAULT_OUTPUT = DATA_DIR / "splits" / "tile_split.csv"
 
 

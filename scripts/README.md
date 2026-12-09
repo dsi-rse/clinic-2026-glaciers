@@ -371,7 +371,7 @@ uv run python scripts/split_tiles.py \
 | `--date-prefix` | all frames | Only use frames whose start date begins with this, e.g. `202607` for July 2026 or `20260723` for one day. |
 | `--include-online-only` | off | Also read frames that Box keeps online-only (skipped and listed by default, because each one has to be downloaded). |
 | `--image-dir` | `DATA_DIR/$LABELSTUDIO_IMAGE_SUBDIR` | Folder with the `.h5` frames (subfolders are searched too). |
-| `--cache-dir` | `DATA_DIR/contrast_enhancement/stats_cache` | Tile server cache. Shared with `split_tiles.py`. |
+| `--cache-dir` | `DATA_DIR/tile_cache` | Tile server cache. Shared with `split_tiles.py`. |
 | `--output` | `DATA_DIR/splits/tile_split.csv` | The settings of the run are added to the name, e.g. `tile_split_1024px_blocks_60km_gap_5km_swap.csv` (see Output). |
 
 ### Output
@@ -545,7 +545,7 @@ uv run python scripts/plot_ice_movement.py --stack-id 077_A_140 --zoom-km 20
 | `--zoom-km` | 30 | Side of the zoomed overlay in km. |
 | `--include-online-only` | off | Also read frames that Box keeps online-only (slow). By default they are skipped and listed. |
 | `--image-dir` | `DATA_DIR/$LABELSTUDIO_IMAGE_SUBDIR` | Folder with the `.h5` frames. |
-| `--cache-dir` | `DATA_DIR/contrast_enhancement/stats_cache` | Shared with the other scripts. |
+| `--cache-dir` | `DATA_DIR/tile_cache` | Shared with the other scripts. |
 | `--output-dir` | `DATA_DIR/stack_plots` | Where the PNG is written. |
 
 Output: one PNG per stack id, `stack_<stack id>_<tile size>px.png`.

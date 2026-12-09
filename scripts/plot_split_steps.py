@@ -53,7 +53,7 @@ from utils.tile_split import (
 )
 
 DEFAULT_IMAGE_DIR = DATA_DIR / os.environ.get("LABELSTUDIO_IMAGE_SUBDIR", "")
-DEFAULT_CACHE_DIR = DATA_DIR / "contrast_enhancement" / "stats_cache"
+DEFAULT_CACHE_DIR = DATA_DIR / "tile_cache"
 DEFAULT_OUTPUT_DIR = DATA_DIR / "split_steps"
 METRES_PER_KM = 1000
 SHRINK = (

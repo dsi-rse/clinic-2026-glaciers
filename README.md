@@ -38,7 +38,7 @@ Two model experiments, a U-Net reproduction of a published method and an nnU-Net
 | Sophie Feng | Full-frame image enhancement, biomedical model exploration |
 | Jeanne Patterson | Amery data, randomization and assignments |
 | Bailey (internal mentor) | Labeler; mentoring of the team |
-| Jim Pivarski and Emman Liu (mentors) | External mentors |
+| Jim Pivarski and Emma Liu (mentors) | External mentors |
 
 ## Data
 

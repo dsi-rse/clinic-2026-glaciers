@@ -13,6 +13,11 @@ cd /net/spaces/clinic/schmidt-ai-science/biomedical-models/nnunet-project
 
 source .venv/bin/activate
 
+export MPLCONFIGDIR="/tmp/${USER}-mpl-${SLURM_JOB_ID}"
+mkdir -p "$MPLCONFIGDIR"
+export MPLBACKEND=Agg
+export PYTHONUNBUFFERED=1
+
 export nnUNet_raw="$PWD/nnUNet_raw"
 export nnUNet_preprocessed="$PWD/nnUNet_preprocessed"
 export nnUNet_results="$PWD/nnUNet_results"
@@ -24,4 +29,4 @@ nvidia-smi
 
 python -c 'import torch; print("CUDA available:", torch.cuda.is_available())'
 
-nnUNetv2_train 121 2d 0 -device cuda
+nnUNetv2_train 121 2d 0 -device cuda --c

@@ -219,6 +219,22 @@ Do not modify the original shared training script. The personal copy
 still uses the shared dataset and results directories. Follow the
 checkpoint precautions in Section 4 before submitting a job.
 
+### Using Conda
+
+Alternatively, users can recreate the training environment using
+the provided `environment.yml` and `requirements.txt` files.
+
+From the repository root:
+
+```bash
+cd models/nnunet
+conda env create -f environment.yml
+conda activate nnunet
+```
+
+This configuration targets the Python version and pinned dependencies
+used in the original Linux-based GPU training environment.
+
 ### Environment Variables
 
 Set the environment variables required by nnU-Net from the project
